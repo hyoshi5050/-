@@ -237,10 +237,13 @@ function setTotal(s, sel, st){
 // ===== 状態 =====
 const DEFAULT_SEL = {"nbc-q":{p:2,b:1},"nbc-n":{p:2,b:null},"nt1-q":{p:2,b:1},"nt1-n":{p:2,b:null},"cs-e1":{p:2,b:0}};
 const KEY = "solar-price-app-v2";
-let st = {tab:"nbc", mount:"normal", link:true, margin:0.15, cust:{name:"",site:"",staff:""}, sel:JSON.parse(JSON.stringify(DEFAULT_SEL))};
+// 取扱い停止中のセット（ENERICHは JC-STAR 未取得のため初期は非表示。営業モードの「表示するセット」で切替）
+const DEFAULT_HIDDEN = {"nbc-e":true, "nt1-e":true};
+let st = {tab:"nbc", mount:"normal", link:true, margin:0.15, cust:{name:"",site:"",staff:""}, sel:JSON.parse(JSON.stringify(DEFAULT_SEL)), hidden:Object.assign({}, DEFAULT_HIDDEN)};
 let staff = false, askPass = false, passErr = "", confirmReset = false;
 try{ const saved = JSON.parse(localStorage.getItem(KEY)||"null"); if(saved) st = Object.assign(st, saved); }catch(e){}
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+function isVisible(s){ return !(st.hidden && st.hidden[s.id]); }
 function sel(id){ return st.sel[id] || (st.sel[id] = {p:null,b:null}); }
 function nearest(list, val, key){ let bi=null, bd=Infinity; list.forEach((x,i)=>{ const d=Math.abs(x[key]-val); if(d<bd-1e-9){bd=d;bi=i;} }); return bi; }
 
@@ -299,15 +302,17 @@ function setCard(s){
   </section>`;
 }
 function makerView(m){
-  return m.sets.map(setCard).join("") + `<div class="footnotes">${FOOTNOTES.map(f=>`<span>${f}</span>`).join("")}</div>`;
+  const vis = m.sets.filter(isVisible);
+  const off = m.sets.filter(s=>!isVisible(s)).map(s=>s.set.split(" ")[0]);
+  return vis.map(setCard).join("") + (off.length?`<p class="note" style="margin:0">取扱い停止中のため非表示：${esc(off.join("・"))}</p>`:"") + `<div class="footnotes">${FOOTNOTES.map(f=>`<span>${f}</span>`).join("")}</div>`;
 }
 function compareRows(){
-  return ALLSETS.map(s=>{ const cur=sel(s.id), r=setTotal(s,cur,st);
+  return ALLSETS.filter(isVisible).map(s=>{ const cur=sel(s.id), r=setTotal(s,cur,st);
     return {s, kw: cur.p!=null ? kwTxt(s.panels[cur.p].kw)+"kW" : "—", n: cur.p!=null ? s.panels[cur.p].n+"枚" : "", bat: s.bats.length ? (cur.b!=null ? s.bats[cur.b].label : "—") : "なし", total:r.total, reason:r.reason};});
 }
 function compareView(){
   // 他のセットで蓄電池を選んでいる時は、蓄電池なしのセット（長州 SSI）を比較から外す
-  const anyBat = ALLSETS.some(s=>s.bats.length && sel(s.id).b!=null);
+  const anyBat = ALLSETS.some(s=>isVisible(s) && s.bats.length && sel(s.id).b!=null);
   const rows = compareRows().filter(r=>!(anyBat && r.s.bats.length===0)), vals = rows.filter(r=>r.total!=null).map(r=>r.total), min = vals.length>1 ? Math.min(...vals) : null;
   const c = st.cust;
   const meta = [c.name && "お客様："+c.name+" 様", c.site && "現場："+c.site, c.staff && "担当："+c.staff, "架台："+MOUNTS.find(m=>m.id===st.mount).name].filter(Boolean).map(esc).join("　");
@@ -332,6 +337,9 @@ function custView(){
   <section class="panel"><h2>利益率（営業モードのみ表示）</h2>
     <div class="margin"><input type="range" id="f-margin-r" min="0" max="40" step="0.5" value="${st.margin*100}"><input type="number" id="f-margin-n" min="0" max="60" step="0.5" value="${+(st.margin*100).toFixed(1)}"> %</div>
     <p class="note" style="margin:0">税別価格 = ROUNDUP（仕切合計 ÷（1 − 利益率）, 千円単位）。全メーカーの金額に反映されます。</p></section>
+  <section class="panel"><h2>表示するセット</h2>
+    <p class="note" style="margin:0">チェックを外したセットは、各メーカー画面と比較から消えます（この端末に保存）。ENERICHはJC-STAR未取得のため、最初は外しています。</p>
+    <div class="fields">${ALLSETS.map(s=>`<label class="switch"><input type="checkbox" id="vis-${s.id}" data-vis="${s.id}" ${isVisible(s)?"checked":""}>${esc(s.mk.tab)}：${esc(s.short)}</label>`).join("")}</div></section>
   <section class="panel"><h2>架台の計算条件</h2>
     <div class="kv"><span>選択中</span><span>${m.name}</span><span>ハルソーラーFLAT</span><span>kW単価 −5,000円、架台原価 8,500円 × 枚数</span><span>ハルソーラーPLUS</span><span>kW単価 −5,000円、架台原価 11,000円 × 枚数</span></div></section>
   <section class="panel"><h2>参考：kW工事費・蓄電池関連</h2>
@@ -364,7 +372,10 @@ document.addEventListener("click", e=>{
   if (a==="doReset"){ st.sel={}; st.mount="normal"; st.cust={name:"",site:"",staff:""}; confirmReset=false; save(); render(); }
   if (a==="cancelPass"){ askPass=false; render(); }
 });
-document.addEventListener("change", e=>{ if(e.target.id==="linkToggle"){ st.link=e.target.checked; save(); } });
+document.addEventListener("change", e=>{
+  if(e.target.id==="linkToggle"){ st.link=e.target.checked; save(); }
+  if(e.target.dataset && e.target.dataset.vis){ st.hidden[e.target.dataset.vis] = !e.target.checked; save(); }
+});
 document.addEventListener("input", e=>{
   const el = e.target;
   if (el.dataset.cust){ st.cust[el.dataset.cust]=el.value; save(); renderBar(); }
