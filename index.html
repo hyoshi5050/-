@@ -9,7 +9,7 @@
   --bg:#f2f4f6; --surface:#ffffff; --ink:#18222e; --muted:#5d6b7a; --line:#d9dfe6;
   --accent:#c9780a; --accent-ink:#ffffff; --accent-soft:#fbefdc;
   --sel:#1f4f7a; --sel-soft:#e3edf6; --good:#1c7a4a; --good-soft:#dff2e7; --warn:#a14a12;
-  --hanwha:#e8833a; --canadian:#d0566b; --choshu:#3b74c4;
+  --hanwha:#e8833a; --canadian:#d0566b; --choshu:#3b74c4; --sharp:#8a4fc4;
   --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",Meiryo,system-ui,sans-serif;
   --f-num:"Barlow Semi Condensed","Zen Kaku Gothic New",system-ui,sans-serif;
 }
@@ -17,12 +17,12 @@
   --bg:#11161c; --surface:#19212a; --ink:#e6ebf0; --muted:#9aa7b4; --line:#2c3743;
   --accent:#f0a33a; --accent-ink:#1a1206; --accent-soft:#3a2a12;
   --sel:#8cc0ee; --sel-soft:#1d3247; --good:#6fd39c; --good-soft:#173a28; --warn:#f0a07a;
-  --hanwha:#f09a55; --canadian:#e57a8c; --choshu:#7aa6e6; color-scheme:dark}}
+  --hanwha:#f09a55; --canadian:#e57a8c; --choshu:#7aa6e6; --sharp:#b994e8; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#11161c; --surface:#19212a; --ink:#e6ebf0; --muted:#9aa7b4; --line:#2c3743;
   --accent:#f0a33a; --accent-ink:#1a1206; --accent-soft:#3a2a12;
   --sel:#8cc0ee; --sel-soft:#1d3247; --good:#6fd39c; --good-soft:#173a28; --warn:#f0a07a;
-  --hanwha:#f09a55; --canadian:#e57a8c; --choshu:#7aa6e6; color-scheme:dark}
+  --hanwha:#f09a55; --canadian:#e57a8c; --choshu:#7aa6e6; --sharp:#b994e8; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6}
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
@@ -156,7 +156,7 @@ tr.best td{background:var(--good-soft)}
 </div>
 
 <script>
-// ===== データ（2026/11/05 概算価格表Excelより） =====
+// ===== データ（2026/11/27 概算価格表Excelより） =====
 // 仕切 = (kW単価 + 架台調整) × kW + 固定費 + 架台原価/枚 × 枚数、税別価格 = ROUNDUP(仕切 ÷ (1 − 利益率), 千円)
 const MOUNTS = [
   {id:"normal", name:"通常架台", adj:0, perPanel:0},
@@ -207,6 +207,14 @@ const MAKERS = [
    panels:[P(3.9,10,182700+9900+42400+315000),P(4.68,12,182700+9900+42400+335000),P(5.85,15,182700+9900+42400+345000),P(7.02,18,182700+9900+42400+365000),P(8.19,21,182700+9900+42400+375000)],
    bats:[]},
  ]},
+ {id:"sh", tab:"シャープ", maker:"シャープ", color:"var(--sharp)", module:"NU458PU（シャープ）", unit:47000, sets:[
+  {id:"sh-b", short:"NU458PU + シャープ蓄電池", set:"シャープ蓄電池 創蓄システム(PCS 5.9kW)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン5.9kW(JH59TF4)・自動切替盤100A含む", requireBoth:true, unit:47000,
+   panels:[P(3.664,8,315000),P(4.58,10,335000),P(5.496,12,345000),P(6.87,15,355000),P(8.244,18,375000)],
+   bats:[B("7.7kWh",790000+55000+200000),B("11.5kWh",930000+55000+200000),B("15.4kWh",1280000+55000+200000+50000)]},
+  {id:"sh-pv", short:"NU458PU + PVシステム", set:"PVシステム（パワコン・モニタ込）", panelNote:"太陽光のみ・蓄電池無し", batNote:"", requireBoth:false, unit:109000,
+   panels:[P(3.664,8,315000),P(4.58,10,335000),P(5.496,12,345000),P(6.87,15,355000),P(8.244,18,375000)],
+   bats:[]},
+ ]},
 ];
 const ALLSETS = MAKERS.flatMap(m => m.sets.map(s => Object.assign(s, {mk:m})));
 const FOOTNOTES = ["※上記蓄電池価格は、同時施工時の金額となります。","※架台は、選択中の架台（通常架台は金属縦ハゼ 掴み金物）で積算しております。","※価格は目安の為、変更になる場合があります。（2026年11月更新）"];
@@ -215,7 +223,7 @@ const CONSTRUCTION = [["〜4kW",305000],["4.01〜5kW",315000],["5.01〜6kW",3250
 
 // ===== 計算 =====
 function roundUpK(v){ const q = Math.round(v/1000*1e6)/1e6; return Math.ceil(q)*1000; }
-function panelCost(s, p, mount){ const m = MOUNTS.find(x=>x.id===mount)||MOUNTS[0]; return (s.mk.unit + m.adj)*p.kw + p.fixed + m.perPanel*p.n; }
+function panelCost(s, p, mount){ const m = MOUNTS.find(x=>x.id===mount)||MOUNTS[0]; return ((s.unit ?? s.mk.unit) + m.adj)*p.kw + p.fixed + m.perPanel*p.n; }
 function price(cost, margin){ return roundUpK(Math.round(cost*100)/100/(1-margin)); }
 function setTotal(s, sel, st){
   const pi = sel.p, bi = sel.b;
@@ -310,7 +318,7 @@ function compareView(){
   return `<div class="cmp-head"><h2>プラン比較</h2><span class="meta">${meta}</span></div>
   <div class="tablebox"><table><thead><tr><th>メーカー</th><th>組み合わせ</th><th style="text-align:right">太陽光</th><th style="text-align:right">蓄電池</th><th style="text-align:right">参考合計価格（税別）</th></tr></thead><tbody>${tr}</tbody></table></div>
   <div class="cards">${cards}</div>
-  ${anyBat?'<p class="note" style="margin:0">蓄電池を選択中のため、蓄電池なしのプラン（長州 SSI-TL55B6CS）は比較に表示していません。</p>':''}
+  ${anyBat?'<p class="note" style="margin:0">蓄電池を選択中のため、蓄電池なしのプラン（長州 SSI-TL55B6CS・シャープ PVシステム）は比較に表示していません。</p>':''}
   <div class="footnotes">${FOOTNOTES.map(f=>`<span>${f}</span>`).join("")}</div>`;
 }
 function custView(){
