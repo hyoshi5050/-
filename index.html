@@ -212,25 +212,31 @@ const MAKERS = [
    bats:[]},
  ]},
  {id:"sh", tab:"シャープ", maker:"シャープ", color:"var(--sharp)", module:"NU458PU（シャープ）", unit:47000, sets:[
-  {id:"sh-b", short:"NU458PU + シャープ蓄電池", set:"シャープ蓄電池 創蓄システム(PCS 5.9kW)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン5.9kW(JH59TF4)・自動切替盤100A含む", requireBoth:true, unit:47000,
+  {id:"sh-b", short:"NU458PU + シャープ蓄電池", set:"シャープ蓄電池 創蓄システム(PCS 5.9kW)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン5.9kW(JH59TF4)・自動切替盤100A含む", requireBoth:true, unit:42000,
    panels:[P(3.664,8,315000),P(4.58,10,335000),P(5.496,12,345000),P(6.87,15,355000),P(8.244,18,375000)],
-   bats:[B("7.7kWh",790000+55000+200000),B("11.5kWh",930000+55000+200000),B("15.4kWh",1280000+55000+200000+50000)]},
-  {id:"sh-pv", short:"NU458PU + PVシステム", set:"PVシステム（パワコン・モニタ込）", panelNote:"太陽光のみ・蓄電池無し", batNote:"", requireBoth:false, unit:109000,
+   bats:[B("7.7kWh",760000+55000+200000),B("11.5kWh",900000+55000+200000),B("15.4kWh",1220000+55000+200000+50000)]},
+  {id:"sh-pv", short:"NU458PU + PVシステム", set:"PVシステム（パワコン・モニタ込）", panelNote:"太陽光のみ・蓄電池無し", batNote:"", requireBoth:false, unit:83000,
    panels:[P(3.664,8,315000),P(4.58,10,335000),P(5.496,12,345000),P(6.87,15,355000),P(8.244,18,375000)],
    bats:[]},
  ]},
 ];
-// ===== V2H / V2X（対応セットのみ選択可。cost が null の間は「価格確認中」で選べない） =====
-// cost = 仕切（機器＋工事費）。価格が決まったら null を金額に置き換える。
+// ===== V2H / V2X（2026/12/3 V2H・V2X施工単価PDFより。対応セットのみ選択可） =====
+// 材料 = 機器 + ケーブル・部材セット等。工事費は太陽光・蓄電池と同時なら200,000円、V2H/V2Xだけの単体工事なら230,000円。
+const V2H_WORK = {with:200000, solo:230000};
 const V2H = {
-  // V2H機器は2種類：Q.READY用と、E1・ニチコンES-T5共通のもの
-  qready:{kind:"V2H", note:"Q.READY用 V2H機器", opts:[{label:"V2H（Q.READY用）", cost:null}]},
-  e1t5:{kind:"V2H", note:"E1・ニチコンES-T5用 V2H機器（Q.READY用とは別機器）", opts:[{label:"V2H（E1・T5用）", cost:null}]},
-  choshu:{kind:"V2X", note:"長州産業 スマートPVマルチ 対応", opts:[{label:"V2X", cost:null}]},
+  // Q.READY・E1：ニチコン EVパワー・ステーション
+  evps:{kind:"V2H", opts:[{label:"EVパワー・ステーション", mat:838000+85000+67000,
+    parts:"EVパワー・ステーション（自動切替開閉器無し）838,000円、施工ケーブルセット5 85,000円、設置部材セット4 67,000円"}]},
+  // ニチコン ES-T5：ES-PL1
+  espl1:{kind:"V2H", opts:[{label:"ES-PL1", mat:600000+14200+14200,
+    parts:"ES-PL1 600,000円、V2H通信ケーブル(40m) 14,200円、V2Hポッド通信ケーブル(30m) 14,200円"}]},
+  // 長州 スマートPVマルチ：V2X
+  choshu:{kind:"V2X", opts:[{label:"単機能V2Xシステム（一般タイプ）", mat:802900,
+    parts:"単機能V2Xシステム（一般タイプ）802,900円"}]},
 };
-const V2H_OF = {"nbc-q":"qready","nt1-q":"qready","nbc-n":"e1t5","nt1-n":"e1t5","cs-n":"e1t5","cs-e1":"e1t5","ch-pv":"choshu"};
+const V2H_OF = {"nbc-q":"evps","nt1-q":"evps","cs-e1":"evps","nbc-n":"espl1","nt1-n":"espl1","cs-n":"espl1","ch-pv":"choshu"};
 const ALLSETS = MAKERS.flatMap(m => m.sets.map(s => Object.assign(s, {mk:m, v2h: V2H[V2H_OF[s.id]] || null})));
-const FOOTNOTES = ["※上記蓄電池価格は、同時施工時の金額となります。","※架台は、選択中の架台（通常架台は金属縦ハゼ 掴み金物）で積算しております。","※価格は目安の為、変更になる場合があります。（2026年11月更新）"];
+const FOOTNOTES = ["※上記蓄電池価格は、同時施工時の金額となります。","※架台は、選択中の架台（通常架台は金属縦ハゼ 掴み金物）で積算しております。","※価格は目安の為、変更になる場合があります。（2026年12月更新）"];
 const STAFF_PASSCODE = "0000";
 const CONSTRUCTION = [["〜4kW",305000],["4.01〜5kW",315000],["5.01〜6kW",325000],["6.01〜7kW",335000],["7.01〜8kW",345000],["8.01〜9kW",355000],["9.01〜10kW",365000]];
 
@@ -243,8 +249,9 @@ function setTotal(s, sel, st){
   const pi = sel.p, bi = sel.b;
   const pp = pi!=null ? price(panelCost(s, s.panels[pi], st.mount), st.margin) : null;
   const bp = bi!=null ? price(s.bats[bi].cost, st.margin) : null;
-  const vo = vOpt(s, sel.v), vp = vo && vo.cost!=null ? price(vo.cost, st.margin) : null;
-  if (pp==null) return {total:null, reason: (bi!=null||vo) ? "太陽光パネル容量を選択してください" : null};
+  const vo = vOpt(s, sel.v), vp = vo ? price(vo.mat + V2H_WORK.with, st.margin) : null;
+  if (pp==null && bp==null && vo) return {total: price(vo.mat + V2H_WORK.solo, st.margin), solo:true};
+  if (pp==null) return {total:null, reason: bi!=null ? "太陽光パネル容量を選択してください" : null};
   if (s.requireBoth && bp==null) return {total:null, reason:"蓄電池も選択すると価格が表示されます"};
   return {total: pp + (bp||0) + (vp||0)};
 }
@@ -272,7 +279,7 @@ function choose(setId, kind, idx){
       const ts = sel(t.id);
       if (kind==="p") ts.p = next==null ? null : nearest(t.panels, s.panels[next].kw, "kw");
       else if (kind==="b"){ if (t.bats.length) ts.b = next==null ? null : nearest(t.bats, s.bats[next].kwh, "kwh"); }
-      else if (kind==="v"){ ts.v = next==null || !t.v2h ? null : (t.v2h.opts.findIndex(o=>o.cost!=null) < 0 ? null : Math.min(next, t.v2h.opts.length-1)); }
+      else if (kind==="v"){ ts.v = next==null || !t.v2h ? null : Math.min(next, t.v2h.opts.length-1); }
     });
   }
   save(); render();
@@ -307,7 +314,7 @@ function setCard(s){
     return `<button type="button" class="opt" data-set="${s.id}" data-kind="p" data-i="${i}" aria-pressed="${cur.p===i}"><span class="dot"></span><span><span class="k">${kwTxt(p.kw)}kW</span> <span class="sub">${p.n}枚</span></span><span class="p">${yen(pr)}</span></button>`;
   }).join("");
   const bOpts = s.bats.length ? s.bats.map((b,i)=>`<button type="button" class="opt" data-set="${s.id}" data-kind="b" data-i="${i}" aria-pressed="${cur.b===i}"><span class="dot"></span><span class="k">${b.label}</span><span class="p">${yen(price(b.cost, st.margin))}</span></button>`).join("") : `<p class="empty">蓄電池の設定はありません</p>`;
-  const vOpts = s.v2h ? `<div class="opts">${s.v2h.opts.map((o,i)=>`<button type="button" class="opt" data-set="${s.id}" data-kind="v" data-i="${i}" aria-pressed="${cur.v===i}" ${o.cost==null?"disabled":""}><span class="dot"></span><span class="k">${esc(o.label)}</span><span class="p">${o.cost==null?'<span class="dim">価格確認中</span>':yen(price(o.cost, st.margin))}</span></button>`).join("")}</div><div class="note">${esc(s.v2h.note)}</div>` : `<p class="empty">このセットはV2H非対応です</p>`;
+  const vOpts = s.v2h ? `<div class="opts">${s.v2h.opts.map((o,i)=>`<button type="button" class="opt" data-set="${s.id}" data-kind="v" data-i="${i}" aria-pressed="${cur.v===i}"><span class="dot"></span><span class="k" style="font-size:.95rem">${esc(o.label)}</span><span class="p">${yen(price(o.mat+V2H_WORK.with, st.margin))}</span></button>`).join("")}</div>${s.v2h.opts.map(o=>`<div class="note">材料：${esc(o.parts)}／工事費：太陽光・蓄電池と同時 ${yen(V2H_WORK.with)}円（上の金額）。${esc(s.v2h.kind)}だけの単体工事は ${yen(V2H_WORK.solo)}円で ${yen(price(o.mat+V2H_WORK.solo, st.margin))}円（太陽光・蓄電池を選ばずに${esc(s.v2h.kind)}だけ選ぶと単体工事で計算）</div>`).join("")}` : `<p class="empty">このセットはV2H非対応です</p>`;
   const sumHtml = r.total!=null ? `<span class="sum">${yen(r.total)}<small>円（税別）</small></span>` : `<span class="sum dim">—</span>`;
   return `<section class="set" aria-label="${esc(s.short)}">
     <div class="set-h"><span class="name">${esc(s.set)}</span><span class="mod">${esc(s.mk.module)}</span>${s.requireBoth?'<span class="chip req">パネル＋蓄電池セット</span>':''}</div>
@@ -316,7 +323,7 @@ function setCard(s){
       <div class="col"><h3>蓄電池容量</h3><div class="opts">${bOpts}</div>${s.batNote?`<div class="note">${esc(s.batNote)}</div>`:''}</div>
       <div class="col v2h"><h3>${s.v2h ? s.v2h.kind+"（電気自動車連携）" : "V2H"}</h3>${vOpts}</div>
     </div>
-    <div class="set-f"><span class="lab">参考合計価格（${MOUNTS.find(m=>m.id===st.mount).name}）</span>${r.reason?`<span class="hint">${r.reason}</span>`:''}${sumHtml}</div>
+    <div class="set-f"><span class="lab">参考合計価格（${MOUNTS.find(m=>m.id===st.mount).name}）</span>${r.reason?`<span class="hint">${r.reason}</span>`:''}${r.solo?`<span class="hint">${esc(s.v2h.kind)}単体工事</span>`:''}${sumHtml}</div>
   </section>`;
 }
 function makerView(m){
@@ -326,7 +333,7 @@ function makerView(m){
 }
 function compareRows(){
   return ALLSETS.filter(isVisible).map(s=>{ const cur=sel(s.id), r=setTotal(s,cur,st);
-    return {s, kw: cur.p!=null ? kwTxt(s.panels[cur.p].kw)+"kW" : "—", n: cur.p!=null ? s.panels[cur.p].n+"枚" : "", bat: s.bats.length ? (cur.b!=null ? s.bats[cur.b].label : "—") : "なし", v2h: s.v2h ? (vOpt(s,cur.v) ? vOpt(s,cur.v).label : "—") : "非対応", total:r.total, reason:r.reason};});
+    return {s, kw: cur.p!=null ? kwTxt(s.panels[cur.p].kw)+"kW" : "—", n: cur.p!=null ? s.panels[cur.p].n+"枚" : "", bat: s.bats.length ? (cur.b!=null ? s.bats[cur.b].label : "—") : "なし", v2h: s.v2h ? (vOpt(s,cur.v) ? vOpt(s,cur.v).label+(r.solo?"（単体工事）":"") : "—") : "非対応", total:r.total, reason:r.reason};});
 }
 function compareView(){
   // 他のセットで蓄電池を選んでいる時は、蓄電池なしのセット（長州 SSI）を比較から外す
