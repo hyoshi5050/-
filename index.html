@@ -223,12 +223,12 @@ const MAKERS = [
 // ===== V2H / V2X（対応セットのみ選択可。cost が null の間は「価格確認中」で選べない） =====
 // cost = 仕切（機器＋工事費）。価格が決まったら null を金額に置き換える。
 const V2H = {
-  qready:{kind:"V2H", note:"Q.READY 対応", opts:[{label:"V2H", cost:null}]},
-  t5:{kind:"V2H", note:"ニチコン ES-T5 対応（トライブリッド）", opts:[{label:"V2H", cost:null}]},
-  e1:{kind:"V2H", note:"E1 対応", opts:[{label:"V2H", cost:null}]},
+  // V2H機器は2種類：Q.READY用と、E1・ニチコンES-T5共通のもの
+  qready:{kind:"V2H", note:"Q.READY用 V2H機器", opts:[{label:"V2H（Q.READY用）", cost:null}]},
+  e1t5:{kind:"V2H", note:"E1・ニチコンES-T5用 V2H機器（Q.READY用とは別機器）", opts:[{label:"V2H（E1・T5用）", cost:null}]},
   choshu:{kind:"V2X", note:"長州産業 スマートPVマルチ 対応", opts:[{label:"V2X", cost:null}]},
 };
-const V2H_OF = {"nbc-q":"qready","nt1-q":"qready","nbc-n":"t5","nt1-n":"t5","cs-n":"t5","cs-e1":"e1","ch-pv":"choshu"};
+const V2H_OF = {"nbc-q":"qready","nt1-q":"qready","nbc-n":"e1t5","nt1-n":"e1t5","cs-n":"e1t5","cs-e1":"e1t5","ch-pv":"choshu"};
 const ALLSETS = MAKERS.flatMap(m => m.sets.map(s => Object.assign(s, {mk:m, v2h: V2H[V2H_OF[s.id]] || null})));
 const FOOTNOTES = ["※上記蓄電池価格は、同時施工時の金額となります。","※架台は、選択中の架台（通常架台は金属縦ハゼ 掴み金物）で積算しております。","※価格は目安の為、変更になる場合があります。（2026年11月更新）"];
 const STAFF_PASSCODE = "0000";
