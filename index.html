@@ -109,6 +109,8 @@ tr.best td{background:var(--good-soft)}
 .cards{display:none;gap:10px}
 .ccard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
 .ccard.best{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
+.rank{display:inline-block;min-width:2.6em;text-align:center;font-family:var(--f-num);font-weight:700;font-size:.85rem;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink);white-space:nowrap;margin-right:6px}
+.rank.r1{background:var(--good);border-color:var(--good);color:var(--surface)}
 .ccard .row{display:flex;gap:12px;font-size:.84rem;color:var(--muted)}
 .ccard .tot{font-family:var(--f-num);font-weight:700;font-size:1.45rem;text-align:right;font-variant-numeric:tabular-nums}
 /* customer */
@@ -356,15 +358,19 @@ function compareRows(){
 function compareView(){
   // 他のセットで蓄電池を選んでいる時は、蓄電池なしのセット（長州 SSI）を比較から外す
   const anyBat = ALLSETS.some(s=>isVisible(s) && s.bats.length && sel(s.id).b!=null);
-  const rows = compareRows().filter(r=>!(anyBat && r.s.bats.length===0)), vals = rows.filter(r=>r.total!=null).map(r=>r.total), min = vals.length>1 ? Math.min(...vals) : null;
+  // 安い順（金額が出ないプランは最後）に並べ、順位を付ける（同額は同順位）
+  const rows = compareRows().filter(r=>!(anyBat && r.s.bats.length===0)).sort((a,b)=>(a.total==null)-(b.total==null) || (a.total??0)-(b.total??0));
+  rows.forEach((r,i)=>{ r.rank = r.total==null ? null : (i>0 && rows[i-1].total===r.total ? rows[i-1].rank : i+1); });
+  const rk = r=>r.rank!=null?`<span class="rank${r.rank===1?' r1':''}">${r.rank}位</span>`:`<span class="rank dim">—</span>`;
+  const vals = rows.filter(r=>r.total!=null).map(r=>r.total), min = vals.length>1 ? Math.min(...vals) : null;
   const c = st.cust;
   const meta = [c.name && "お客様："+c.name+" 様", c.site && "現場："+c.site, c.staff && "担当："+c.staff, "架台："+MOUNTS.find(m=>m.id===st.mount).name].filter(Boolean).map(esc).join("　");
   const tr = rows.map(r=>{ const best = min!=null && r.total===min;
-    return `<tr class="${best?'best':''}"><td><span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span></td><td>${esc(r.s.short)}${r.s.warranty?`<br><span class="dim" style="font-size:.78rem">${esc(WARRANTY_TXT)}</span>`:''}</td><td class="num">${r.kw} <span class="dim">${r.n}</span></td><td class="num">${esc(r.bat)}</td><td class="num${r.v2h==="非対応"?" dim":""}">${esc(r.v2h)}</td><td class="num price">${r.total!=null?yen(r.total):`<span class="dim" style="font-size:.78rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}${best?'<span class="badge">最安</span>':''}</td></tr>`;}).join("");
+    return `<tr class="${best?'best':''}"><td class="num" style="text-align:center">${rk(r)}</td><td><span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span></td><td>${esc(r.s.short)}${r.s.warranty?`<br><span class="dim" style="font-size:.78rem">${esc(WARRANTY_TXT)}</span>`:''}</td><td class="num">${r.kw} <span class="dim">${r.n}</span></td><td class="num">${esc(r.bat)}</td><td class="num${r.v2h==="非対応"?" dim":""}">${esc(r.v2h)}</td><td class="num price">${r.total!=null?yen(r.total):`<span class="dim" style="font-size:.78rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}${best?'<span class="badge">最安</span>':''}</td></tr>`;}).join("");
   const cards = rows.map(r=>{ const best = min!=null && r.total===min;
-    return `<div class="ccard ${best?'best':''}"><div><span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span>${best?'<span class="badge">最安</span>':''}</div><div>${esc(r.s.short)}${r.s.warranty?`<br><span class="dim" style="font-size:.78rem">${esc(WARRANTY_TXT)}</span>`:''}</div><div class="row"><span>太陽光 ${r.kw} ${r.n}</span><span>蓄電池 ${esc(r.bat)}</span><span>V2H ${esc(r.v2h)}</span></div><div class="tot">${r.total!=null?yen(r.total)+'<small style="font-size:.8rem;font-weight:500"> 円</small>':`<span class="dim" style="font-size:.85rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}</div></div>`;}).join("");
-  return `<div class="cmp-head"><h2>プラン比較</h2><span class="meta">${meta}</span></div>
-  <div class="tablebox"><table><thead><tr><th>メーカー</th><th>組み合わせ</th><th style="text-align:right">太陽光</th><th style="text-align:right">蓄電池</th><th style="text-align:right">V2H/V2X</th><th style="text-align:right">参考合計価格（税別）</th></tr></thead><tbody>${tr}</tbody></table></div>
+    return `<div class="ccard ${best?'best':''}"><div>${rk(r)}<span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span>${best?'<span class="badge">最安</span>':''}</div><div>${esc(r.s.short)}${r.s.warranty?`<br><span class="dim" style="font-size:.78rem">${esc(WARRANTY_TXT)}</span>`:''}</div><div class="row"><span>太陽光 ${r.kw} ${r.n}</span><span>蓄電池 ${esc(r.bat)}</span><span>V2H ${esc(r.v2h)}</span></div><div class="tot">${r.total!=null?yen(r.total)+'<small style="font-size:.8rem;font-weight:500"> 円</small>':`<span class="dim" style="font-size:.85rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}</div></div>`;}).join("");
+  return `<div class="cmp-head"><h2>プラン比較（安い順）</h2><span class="meta">${meta}</span></div>
+  <div class="tablebox"><table><thead><tr><th style="text-align:center">順位</th><th>メーカー</th><th>組み合わせ</th><th style="text-align:right">太陽光</th><th style="text-align:right">蓄電池</th><th style="text-align:right">V2H/V2X</th><th style="text-align:right">参考合計価格（税別）</th></tr></thead><tbody>${tr}</tbody></table></div>
   <div class="cards">${cards}</div>
   ${anyBat?'<p class="note" style="margin:0">蓄電池を選択中のため、蓄電池なしのプラン（長州 SSI-TL55B6CS・シャープ PVシステム）は比較に表示していません。</p>':''}
   <div class="footnotes">${FOOTNOTES.map(f=>`<span>${f}</span>`).join("")}</div>`;
