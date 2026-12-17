@@ -132,6 +132,7 @@ tr.best td{background:var(--good-soft)}
 .roof .fields{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 .roof .field input{font-family:var(--f-num);font-size:1.05rem}
 .stepper{display:flex;flex-wrap:wrap;gap:6px}
+.kwsel{font:inherit;font-size:.92rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:8px 10px;width:100%;font-variant-numeric:tabular-nums}
 .stepper .btn:disabled{opacity:.45;cursor:not-allowed}
 @media (max-width:680px){
   .set-b{grid-template-columns:1fr}
@@ -272,7 +273,7 @@ const CONSTRUCTION = [["〜4kW",305000],["4.01〜5kW",315000],["5.01〜6kW",3250
 // パネル寸法 dim = [長辺, 短辺]（mm、各メーカー公表の外形寸法）。
 // 置き方：屋根1面に同じ向きで並べる。縦置き（長辺を屋根の流れ方向＝たて）と横置きの両方を試し、多く載る方を採用。
 // 余白：屋根の端から全周に同じ幅（初期 30cm、画面で変更可）。パネル同士のすき間 20mm。
-// 上限：各セットの価格表の最大枚数まで（パワコン5.9kWの範囲）。それを超える分は要相談。
+// 枚数の範囲：全セット 2kW以上〜10kW以下（2026/12/17 指示）。kW選択・屋根の広さのどちらも1枚単位で選べる。
 const PANEL_GAP = 20;
 const ROOF_DEFAULT = {h:"", w:"", m:0.3};
 function fitLine(len, size){ return len < size ? 0 : Math.floor((len + PANEL_GAP) / (size + PANEL_GAP)); }
@@ -297,23 +298,35 @@ function constrFixed(kw){
   return b[1] + 20000;
 }
 // 枚数を自由に決めた時のパネル行（kW・枚数・固定費）。機器などの固定費は価格表の最初の段から求める
+const KW_MIN = 2, KW_MAX = 10;
 function panelForCount(s, n){
-  const tier = s.panels.find(p=>p.n===n);
+  const tier = s.tiers.find(p=>p.n===n);
   if (tier) return tier;  // 価格表にある枚数は、価格表の行をそのまま使う
-  const p0 = s.panels[0], watt = p0.kw / p0.n;
+  const p0 = s.tiers[0], watt = p0.kw / p0.n;
   const kw = Math.round(n * watt * 1000) / 1000;
   return {kw, n, fixed: (p0.fixed - constrFixed(p0.kw)) + constrFixed(kw), custom:true};
 }
-function maxPanels(s){ return Math.max(...s.panels.map(p=>p.n)); }
+// 各セットの選べる枚数：2kW以上になる最少枚数 〜 10kWを超えない最多枚数（s.panels を1枚刻みの一覧に置き換える）
+ALLSETS.forEach(s=>{
+  s.tiers = s.panels;
+  const watt = s.tiers[0].kw / s.tiers[0].n;
+  const lo = Math.ceil(KW_MIN / watt - 1e-9), hi = Math.floor(KW_MAX / watt + 1e-9);
+  s.panels = []; for (let n=lo; n<=hi; n++) s.panels.push(panelForCount(s, n));
+});
+// 価格表の段の番号（旧データ）→ 1枚刻み一覧の番号
+function tierToIdx(s, i){ const t = s.tiers[i]; return t ? s.panels.findIndex(p=>p.n===t.n) : null; }
+function minPanels(s){ return s.panels[0].n; }
+function maxPanels(s){ return s.panels[s.panels.length-1].n; }
 // 屋根モードでの状態：fit（屋根に載る枚数）、cap（セット上限）、n（計算に使う枚数）
 function roofPlan(s, cur){
   const f = roofFit(s.mk.dim, st.roof || ROOF_DEFAULT);
   if (!f) return {fit:null};
-  const cap = maxPanels(s), limit = Math.min(f.n, cap);
-  const n = cur.n!=null ? Math.max(1, Math.min(cur.n, limit)) : limit;
-  return {fit:f, cap, limit, n, p: n>0 ? panelForCount(s, n) : null};
+  const cap = maxPanels(s), min = minPanels(s), limit = Math.min(f.n, cap);
+  if (limit < min) return {fit:f, cap, min, limit, n:0, p:null};
+  const n = cur.n!=null ? Math.max(min, Math.min(cur.n, limit)) : limit;
+  return {fit:f, cap, min, limit, n, p: panelForCount(s, n)};
 }
-// 今選ばれている太陽光（kWモードは価格表の段、屋根モードは屋根から計算した枚数）
+// 今選ばれている太陽光（kWモードは選んだ枚数、屋根モードは屋根から計算した枚数）
 function curPanel(s, cur){
   if (st.inMode === "roof") return roofPlan(s, cur).p || null;
   return cur.p!=null ? s.panels[cur.p] : null;
@@ -337,21 +350,30 @@ function setTotal(s, sel, st){
 }
 
 // ===== 状態 =====
+// 初期選択（p は価格表の段の番号で書き、1枚刻み一覧の番号に直す）
 const DEFAULT_SEL = {"nbc-q":{p:2,b:1},"nbc-n":{p:2,b:null},"nt1-q":{p:2,b:1},"nt1-n":{p:2,b:null},"cs-e1":{p:2,b:0}};
-const KEY = "solar-price-app-v2";
+Object.keys(DEFAULT_SEL).forEach(id=>{ const s = ALLSETS.find(x=>x.id===id); DEFAULT_SEL[id].p = tierToIdx(s, DEFAULT_SEL[id].p); });
+const KEY = "solar-price-app-v3", OLD_KEY = "solar-price-app-v2";
 // 取扱い停止中のセット（ENERICHは JC-STAR 未取得のため初期は非表示。営業モードの「表示するセット」で切替）
 const DEFAULT_HIDDEN = {"nbc-e":true, "nt1-e":true};
 let st = {tab:"nbc", mount:"normal", inMode:"kw", roof:Object.assign({}, ROOF_DEFAULT), link:true, margin:0.15, cust:{name:"",site:"",staff:""}, sel:JSON.parse(JSON.stringify(DEFAULT_SEL)), hidden:Object.assign({}, DEFAULT_HIDDEN)};
 let staff = false, askPass = false, passErr = "", confirmReset = false;
-try{ const saved = JSON.parse(localStorage.getItem(KEY)||"null"); if(saved) st = Object.assign(st, saved); }catch(e){}
+try{
+  let saved = JSON.parse(localStorage.getItem(KEY)||"null");
+  if (!saved){ // 旧版の保存データ：パネルの番号を1枚刻み一覧の番号に直して引き継ぐ
+    saved = JSON.parse(localStorage.getItem(OLD_KEY)||"null");
+    if (saved && saved.sel) Object.keys(saved.sel).forEach(id=>{ const s = ALLSETS.find(x=>x.id===id), c = saved.sel[id]; if (s && c && c.p!=null) c.p = tierToIdx(s, c.p); });
+  }
+  if(saved) st = Object.assign(st, saved);
+}catch(e){}
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
 function isVisible(s){ return !(st.hidden && st.hidden[s.id]); }
 function sel(id){ return st.sel[id] || (st.sel[id] = {p:null,b:null,v:null,n:null}); }
 function nearest(list, val, key){ let bi=null, bd=Infinity; list.forEach((x,i)=>{ const d=Math.abs(x[key]-val); if(d<bd-1e-9){bd=d;bi=i;} }); return bi; }
 
-function choose(setId, kind, idx){
+function choose(setId, kind, idx, force){
   const s = ALLSETS.find(x=>x.id===setId), cur = sel(setId);
-  const next = cur[kind]===idx ? null : idx;
+  const next = force ? idx : cur[kind]===idx ? null : idx;
   cur[kind] = next;
   if (st.link){
     ALLSETS.forEach(t=>{
@@ -391,10 +413,7 @@ function renderBar(){
 function setCard(s){
   const cur = sel(s.id), r = setTotal(s, cur, st);
   const pv = curPanel(s, cur);
-  const pOpts = st.inMode==="roof" ? roofBlock(s, cur) : s.panels.map((p,i)=>{
-    const pr = price(panelCost(s,p,st.mount,cur.b), st.margin);
-    return `<button type="button" class="opt" data-set="${s.id}" data-kind="p" data-i="${i}" aria-pressed="${cur.p===i}"><span class="dot"></span><span><span class="k">${kwTxt(p.kw)}kW</span> <span class="sub">${p.n}枚</span></span><span class="p">${yen(pr)}</span></button>`;
-  }).join("");
+  const pOpts = st.inMode==="roof" ? roofBlock(s, cur) : kwBlock(s, cur);
   const bOpts = s.bats.length ? s.bats.map((b,i)=>`<button type="button" class="opt" data-set="${s.id}" data-kind="b" data-i="${i}" aria-pressed="${cur.b===i}"><span class="dot"></span><span class="k">${b.label}</span><span class="p">${yen(price(b.cost, st.margin))}</span></button>`).join("") : `<p class="empty">蓄電池の設定はありません</p>`;
   const vOpts = s.v2h ? `<div class="opts">${s.v2h.opts.map((o,i)=>`<button type="button" class="opt" data-set="${s.id}" data-kind="v" data-i="${i}" aria-pressed="${cur.v===i}"><span class="dot"></span><span class="k" style="font-size:.95rem">${esc(o.label)}</span><span class="p">${yen(price(o.mat+V2H_WORK.with, st.margin))}</span></button>`).join("")}</div>${s.v2h.opts.map(o=>`<div class="note">太陽光・蓄電池と同時工事の金額です。${esc(s.v2h.kind)}だけの単体工事は ${yen(price(o.mat+V2H_WORK.solo, st.margin))}円（太陽光・蓄電池を選ばずに${esc(s.v2h.kind)}だけ選ぶと単体工事で計算）${staff?`\n仕入（営業モードのみ表示）：${esc(o.parts)}／工事費 同時 ${yen(V2H_WORK.with)}円・単体 ${yen(V2H_WORK.solo)}円`:""}</div>`).join("")}` : `<p class="empty">このセットはV2H非対応です</p>`;
   const sumHtml = r.total!=null ? `<span class="sum">${yen(r.total)}<small>円（税別）</small></span>` : `<span class="sum dim">—</span>`;
@@ -408,18 +427,26 @@ function setCard(s){
     <div class="set-f"><span class="lab">参考合計価格（${MOUNTS.find(m=>m.id===st.mount).name}）</span>${r.reason?`<span class="hint">${r.reason}</span>`:''}${r.solo?`<span class="hint">${esc(s.v2h.kind)}単体工事</span>`:''}${sumHtml}</div>
   </section>`;
 }
+// kWモードのパネル欄：2kW〜10kWの枚数をプルダウンで選ぶ（−1枚／＋1枚でも変えられる）
+function kwBlock(s, cur){
+  const pv = cur.p!=null ? s.panels[cur.p] : null;
+  const opt = (p,i)=>`<option value="${i}" ${cur.p===i?"selected":""}>${kwTxt(p.kw)}kW（${p.n}枚）　${yen(price(panelCost(s,p,st.mount,cur.b), st.margin))}円</option>`;
+  const head = pv ? `<div class="opt" aria-pressed="true" style="cursor:default"><span class="dot"></span><span><span class="k">${kwTxt(pv.kw)}kW</span> <span class="sub">${pv.n}枚</span></span><span class="p">${yen(price(panelCost(s,pv,st.mount,cur.b), st.margin))}</span></div>` : "";
+  return `${head}<select class="kwsel" data-pset="${s.id}" aria-label="太陽光パネルの容量"><option value="" ${pv?"":"selected"}>選ばない（${kwTxt(s.panels[0].kw)}〜${kwTxt(s.panels[s.panels.length-1].kw)}kWから選択）</option>${s.panels.map(opt).join("")}</select>
+    <div class="stepper"><button type="button" class="btn" data-act="pDown" data-sid="${s.id}" ${cur.p==null||cur.p<=0?"disabled":""} aria-label="1枚減らす">− 1枚</button><button type="button" class="btn" data-act="pUp" data-sid="${s.id}" ${cur.p!=null&&cur.p>=s.panels.length-1?"disabled":""} aria-label="1枚増やす">＋ 1枚</button></div>`;
+}
 // 屋根モードのパネル欄：載る枚数・置き方・kW・金額と、枚数の増減ボタン
 function roofBlock(s, cur){
   const r = roofPlan(s, cur);
   if (!r.fit) return `<p class="empty">上の「屋根の広さ」に、たて・よこを入力してください</p>`;
   const f = r.fit, dimTxt = `パネル寸法 ${yen(s.mk.dim[0])}×${yen(s.mk.dim[1])}mm`;
-  if (!r.p) return `<p class="empty">この屋根の大きさでは、このパネルは載りません（${dimTxt}）</p>`;
+  if (!r.p) return `<p class="empty">この屋根の大きさでは、2kW以上（${r.min}枚以上）載りません（載る枚数 ${f.n}枚・${dimTxt}）</p>`;
   const pr = price(panelCost(s, r.p, st.mount, cur.b), st.margin);
   const lines = [`屋根に載る枚数：最大 ${f.n}枚（${f.dir} ${f.rows}段×${f.cols}列）`, dimTxt];
-  if (f.n > r.cap) lines.push(`このセットは ${r.cap}枚（${kwTxt(panelForCount(s,r.cap).kw)}kW）までで計算します。それ以上は要相談`);
+  if (f.n > r.cap) lines.push(`10kWを超えないよう ${r.cap}枚（${kwTxt(panelForCount(s,r.cap).kw)}kW）までで計算します`);
   if (r.n < r.limit) lines.push(`枚数を減らして計算中（最大 ${r.limit}枚）`);
   return `<div class="opt" aria-pressed="true" style="cursor:default"><span class="dot"></span><span><span class="k">${kwTxt(r.p.kw)}kW</span> <span class="sub">${r.p.n}枚</span></span><span class="p">${yen(pr)}</span></div>
-    <div class="stepper"><button type="button" class="btn" data-act="nDown" data-sid="${s.id}" ${r.n<=1?"disabled":""} aria-label="1枚減らす">− 1枚</button><button type="button" class="btn" data-act="nUp" data-sid="${s.id}" ${r.n>=r.limit?"disabled":""} aria-label="1枚増やす">＋ 1枚</button>${cur.n!=null&&r.n<r.limit?`<button type="button" class="btn" data-act="nMax" data-sid="${s.id}">最大に戻す</button>`:""}</div>
+    <div class="stepper"><button type="button" class="btn" data-act="nDown" data-sid="${s.id}" ${r.n<=r.min?"disabled":""} aria-label="1枚減らす">− 1枚</button><button type="button" class="btn" data-act="nUp" data-sid="${s.id}" ${r.n>=r.limit?"disabled":""} aria-label="1枚増やす">＋ 1枚</button>${cur.n!=null&&r.n<r.limit?`<button type="button" class="btn" data-act="nMax" data-sid="${s.id}">最大に戻す</button>`:""}</div>
     <div class="note">${esc(lines.join("\n"))}</div>`;
 }
 function makerView(m){
@@ -512,9 +539,15 @@ document.addEventListener("click", e=>{
   const a = t.dataset.act;
   if (a==="nDown"||a==="nUp"||a==="nMax"){
     const s = ALLSETS.find(x=>x.id===t.dataset.sid), cur = sel(s.id), r = roofPlan(s, cur);
-    cur.n = a==="nMax" ? null : Math.max(1, Math.min(r.limit, r.n + (a==="nUp"?1:-1)));
+    cur.n = a==="nMax" ? null : Math.max(r.min, Math.min(r.limit, r.n + (a==="nUp"?1:-1)));
     if (cur.n===r.limit) cur.n = null;
     save(); render(); return;
+  }
+  if (a==="pDown"||a==="pUp"){
+    const s = ALLSETS.find(x=>x.id===t.dataset.sid), cur = sel(s.id);
+    const i = cur.p==null ? (a==="pUp" ? 0 : null) : Math.max(0, Math.min(s.panels.length-1, cur.p + (a==="pUp"?1:-1)));
+    if (i!=null) choose(s.id, "p", i, true);
+    return;
   }
   if (a==="cancelReset"){ confirmReset=false; render(); }
   if (a==="doReset"){ st.sel={}; st.mount="normal"; st.roof=Object.assign({}, ROOF_DEFAULT); st.cust={name:"",site:"",staff:""}; confirmReset=false; save(); renderRoof(); render(); }
@@ -522,6 +555,7 @@ document.addEventListener("click", e=>{
 });
 document.addEventListener("change", e=>{
   if(e.target.id==="linkToggle"){ st.link=e.target.checked; save(); }
+  if(e.target.dataset && e.target.dataset.pset){ const v = e.target.value; choose(e.target.dataset.pset, "p", v==="" ? null : +v, true); return; }
   if(e.target.dataset && e.target.dataset.vis){ st.hidden[e.target.dataset.vis] = !e.target.checked; save(); }
 });
 document.addEventListener("input", e=>{

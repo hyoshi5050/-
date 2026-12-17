@@ -1,0 +1,543 @@
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="概算価格">
+<title>太陽光概算価格アプリ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Barlow+Semi+Condensed:wght@500;600;700&display=swap">
+<style>
+/* Layout: sticky header + tab rail, then one column of set cards; compare view becomes a table on wide screens and cards on phones. */
+:root{
+  --bg:#f2f4f6; --surface:#ffffff; --ink:#18222e; --muted:#5d6b7a; --line:#d9dfe6;
+  --accent:#c9780a; --accent-ink:#ffffff; --accent-soft:#fbefdc;
+  --sel:#1f4f7a; --sel-soft:#e3edf6; --good:#1c7a4a; --good-soft:#dff2e7; --warn:#a14a12;
+  --hanwha:#e8833a; --canadian:#d0566b; --choshu:#3b74c4; --sharp:#8a4fc4;
+  --f-body:"Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",Meiryo,system-ui,sans-serif;
+  --f-num:"Barlow Semi Condensed","Zen Kaku Gothic New",system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#11161c; --surface:#19212a; --ink:#e6ebf0; --muted:#9aa7b4; --line:#2c3743;
+  --accent:#f0a33a; --accent-ink:#1a1206; --accent-soft:#3a2a12;
+  --sel:#8cc0ee; --sel-soft:#1d3247; --good:#6fd39c; --good-soft:#173a28; --warn:#f0a07a;
+  --hanwha:#f09a55; --canadian:#e57a8c; --choshu:#7aa6e6; --sharp:#b994e8; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#11161c; --surface:#19212a; --ink:#e6ebf0; --muted:#9aa7b4; --line:#2c3743;
+  --accent:#f0a33a; --accent-ink:#1a1206; --accent-soft:#3a2a12;
+  --sel:#8cc0ee; --sel-soft:#1d3247; --good:#6fd39c; --good-soft:#173a28; --warn:#f0a07a;
+  --hanwha:#f09a55; --canadian:#e57a8c; --choshu:#7aa6e6; --sharp:#b994e8; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:15px;line-height:1.6}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.hrow{display:flex;align-items:center;gap:12px;padding-block:10px}
+h1{font-size:1.05rem;margin:0;font-weight:700;letter-spacing:.02em;text-wrap:balance;flex:1;min-width:0}
+h1 small{display:block;font-size:.72rem;color:var(--muted);font-weight:500}
+.iconbtn{border:1px solid var(--line);background:var(--surface);color:var(--muted);border-radius:8px;height:36px;min-width:36px;padding:0 10px;cursor:pointer;font:inherit;font-size:.8rem;display:inline-flex;align-items:center;gap:6px}
+.iconbtn.on{color:var(--accent);border-color:var(--accent)}
+.iconbtn svg{width:16px;height:16px}
+.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:0}
+.tabs::-webkit-scrollbar{display:none}
+.tab{border:0;background:none;font:inherit;font-size:.88rem;color:var(--muted);padding:8px 12px;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;font-weight:500}
+.tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:700}
+.tab:focus-visible,.opt:focus-visible,.seg button:focus-visible,.iconbtn:focus-visible,.btn:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+/* control bar */
+.bar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding-block:12px}
+.bar .lbl{font-size:.75rem;color:var(--muted);letter-spacing:.06em}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;font:inherit;font-size:.84rem;padding:7px 12px;cursor:pointer;color:var(--ink)}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--sel);color:var(--surface);font-weight:700}
+.switch{display:inline-flex;align-items:center;gap:8px;font-size:.84rem;cursor:pointer;user-select:none}
+.switch input{width:38px;height:22px;appearance:none;border-radius:11px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .15s}
+.switch input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--surface);transition:left .15s}
+.switch input:checked{background:var(--good)}
+.switch input:checked::after{left:19px}
+.btn{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:.84rem;border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn.danger{color:var(--warn);border-color:currentColor}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:700}
+.spacer{flex:1}
+.confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:.85rem;margin-bottom:12px}
+main{padding-block:4px 40px;display:grid;gap:16px}
+.mounthint{font-size:.78rem;color:var(--muted)}
+/* set cards */
+.set{background:var(--surface);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.set-h{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;padding:12px 14px;border-bottom:1px solid var(--line)}
+.set-h .name{font-weight:700;font-size:1rem}
+.set-h .mod{font-size:.78rem;color:var(--muted)}
+.chip{display:inline-block;font-size:.7rem;padding:1px 8px;border-radius:99px;background:var(--bg);color:var(--muted);border:1px solid var(--line)}
+.chip.req{background:var(--accent-soft);color:var(--accent);border-color:transparent;font-weight:700}
+.set-b{display:grid;grid-template-columns:1fr 1fr;gap:0}
+.col{padding:12px 14px;min-width:0}
+.col+.col{border-left:1px solid var(--line)}
+.col h3{font-size:.74rem;letter-spacing:.08em;color:var(--muted);margin:0 0 8px;font-weight:500}
+.opts{display:grid;gap:6px}
+.opt{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:9px;padding:8px 10px;font:inherit;cursor:pointer}
+.opt:hover{border-color:var(--sel)}
+.opt:disabled{cursor:not-allowed;opacity:.6}
+.opt:disabled:hover{border-color:var(--line)}
+.col.v2h{grid-column:1/-1;border-left:0;border-top:1px solid var(--line)}
+.col.v2h .opts{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+.opt[aria-pressed="true"]{background:var(--sel-soft);border-color:var(--sel);box-shadow:inset 0 0 0 1px var(--sel)}
+.opt .dot{width:16px;height:16px;border-radius:50%;border:2px solid var(--line);flex:none}
+.opt[aria-pressed="true"] .dot{border-color:var(--sel);background:radial-gradient(circle,var(--sel) 45%,transparent 50%)}
+.opt .k{font-family:var(--f-num);font-weight:600;font-size:1.05rem;font-variant-numeric:tabular-nums}
+.opt .sub{font-size:.75rem;color:var(--muted)}
+.opt .p{margin-left:auto;font-family:var(--f-num);font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.note{font-size:.74rem;color:var(--muted);margin-top:8px;white-space:pre-line}
+.set-f{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;padding:12px 14px;border-top:1px solid var(--line);background:var(--bg)}
+.set-f .lab{font-size:.8rem;color:var(--muted)}
+.set-f .sum{margin-left:auto;font-family:var(--f-num);font-weight:700;font-size:1.5rem;font-variant-numeric:tabular-nums}
+.set-f .sum small{font-size:.8rem;font-weight:500;color:var(--muted);margin-left:2px}
+.hint{font-size:.78rem;color:var(--accent);font-weight:700}
+.empty{color:var(--muted);font-size:.9rem}
+.footnotes{font-size:.76rem;color:var(--muted);display:grid;gap:2px}
+/* compare */
+.cmp-head{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:baseline}
+.cmp-head h2{margin:0;font-size:1.1rem}
+.cmp-head .meta{font-size:.82rem;color:var(--muted)}
+.tablebox{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{font-size:.72rem;letter-spacing:.06em;color:var(--muted);font-weight:500;white-space:nowrap}
+td.num{text-align:right;font-family:var(--f-num);font-variant-numeric:tabular-nums;font-size:1rem;white-space:nowrap}
+td.price{font-weight:700;font-size:1.15rem}
+tr:last-child td{border-bottom:0}
+tr.best td{background:var(--good-soft)}
+.mk{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}
+.mk::before{content:"";width:8px;height:8px;border-radius:2px;background:var(--c,var(--muted))}
+.badge{display:inline-block;font-size:.7rem;font-weight:700;padding:1px 8px;border-radius:99px;background:var(--good);color:var(--surface);margin-left:6px;vertical-align:middle}
+.dim{color:var(--muted)}
+.cards{display:none;gap:10px}
+.ccard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px}
+.ccard.best{border-color:var(--good);box-shadow:inset 0 0 0 1px var(--good)}
+.rank{display:inline-block;min-width:2.6em;text-align:center;font-family:var(--f-num);font-weight:700;font-size:.85rem;padding:2px 8px;border-radius:99px;background:var(--bg);border:1px solid var(--line);color:var(--ink);white-space:nowrap;margin-right:6px}
+.rank.r1{background:var(--good);border-color:var(--good);color:var(--surface)}
+.ccard .row{display:flex;gap:12px;font-size:.84rem;color:var(--muted)}
+.ccard .tot{font-family:var(--f-num);font-weight:700;font-size:1.45rem;text-align:right;font-variant-numeric:tabular-nums}
+/* customer */
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:grid;gap:14px}
+.panel h2{margin:0;font-size:1rem}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.field{display:grid;gap:4px;font-size:.8rem;color:var(--muted)}
+.field input{font:inherit;font-size:.95rem;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}
+.margin{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+.margin input[type=range]{flex:1;min-width:160px;accent-color:var(--accent)}
+.margin input[type=number]{width:90px}
+.kv{display:grid;grid-template-columns:auto auto;justify-content:start;gap:4px 18px;font-size:.84rem}
+.kv span:nth-child(odd){color:var(--muted)}
+.lock{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.lock input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink);width:120px}
+.err{color:var(--warn);font-size:.82rem}
+.roof{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;display:grid;gap:8px}
+.roof h2{margin:0;font-size:.95rem}
+.roof .fields{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.roof .field input{font-family:var(--f-num);font-size:1.05rem}
+.stepper{display:flex;flex-wrap:wrap;gap:6px}
+.stepper .btn:disabled{opacity:.45;cursor:not-allowed}
+@media (max-width:680px){
+  .set-b{grid-template-columns:1fr}
+  .col+.col{border-left:0;border-top:1px solid var(--line)}
+  .tablebox{display:none}
+  .cards{display:grid}
+  .seg button{padding:7px 9px;font-size:.8rem}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<header>
+  <div class="wrap">
+    <div class="hrow">
+      <h1>太陽光・蓄電池 概算価格<small id="custLine"></small></h1>
+      <button class="iconbtn" id="staffBtn" type="button" aria-label="営業モード">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      </button>
+    </div>
+    <nav class="tabs" id="tabs" role="tablist"></nav>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="bar">
+    <span class="lbl">パネル枚数の決め方</span>
+    <div class="seg" id="modeSeg" role="group" aria-label="パネル枚数の決め方"></div>
+    <span class="lbl">架台</span>
+    <div class="seg" id="mountSeg" role="group" aria-label="架台選択"></div>
+    <label class="switch" title="1つのセットで選んだ容量を、他のメーカーにも近い容量で自動選択します"><input type="checkbox" id="linkToggle">メーカー連動</label>
+    <span class="spacer"></span>
+    <button class="btn danger" id="resetBtn" type="button">入力リセット</button>
+  </div>
+  <div id="roofBox" hidden></div>
+  <div id="confirmBox" hidden></div>
+  <main id="view"></main>
+</div>
+
+<script>
+// ===== データ（2026/11/27 概算価格表Excelより） =====
+// 仕切 = (kW単価 + 架台調整) × kW + 固定費 + 架台原価/枚 × 枚数、税別価格 = ROUNDUP(仕切 ÷ (1 − 利益率), 千円)
+const MOUNTS = [
+  {id:"normal", name:"通常架台", adj:0, perPanel:0},
+  {id:"flat", name:"ハルソーラーFLAT", adj:-5000, perPanel:8500},
+  {id:"plus", name:"ハルソーラーPLUS", adj:-5000, perPanel:11000},
+];
+const P = (kw, n, fixed) => ({kw, n, fixed});
+const B = (label, cost) => ({label, cost, kwh: parseFloat(label)});
+const MAKERS = [
+ {id:"nbc", tab:"ハンファNBC", maker:"ハンファ", color:"var(--hanwha)", module:"Re.RISE NBC 440（ハンファジャパン）", dim:[1606,1134], unit:55000, sets:[
+  {id:"nbc-q", short:"Re.RISE NBC 440 + Q.READY", set:"Q.READY ハイブリッド(屋外)", panelNote:"パワコンのみ可（5.9kw)", batNote:"屋外設置のみ", requireBoth:false,
+   panels:[P(3.52,8,187000+40000+8000+315000),P(4.4,10,187000+40000+8000+335000),P(5.28,12,187000+40000+8000+345000),P(6.6,15,187000+40000+8000+355000),P(7.92,18,187000+40000+8000+365000)],
+   bats:[B("7.7kWh",780000+200000),B("9.7kWh",868000+200000)]},
+  {id:"nbc-e", short:"Re.RISE NBC 440 + ENERICH", set:"ENERICH ハイブリッド(屋外)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン含む・屋外設置", requireBoth:true,
+   panels:[P(3.52,8,315000-60000),P(4.4,10,335000-60000),P(5.28,12,345000-60000),P(6.6,15,355000-60000),P(7.92,18,365000-60000)],
+   bats:[B("4.9kWh",695000+200000),B("9.9kWh",951000+200000+50000),B("14.8kWh",1207000+200000+50000*2),B("19.8kWh",1463000+200000+50000*4)]},
+  {id:"nbc-n", short:"Re.RISE NBC 440 + ニチコンES-T5", set:"ニチコンES-T5 トライブリッド(屋外)", panelNote:"パワコンのみ可(5.9kw)", batNote:"パワコン含む・屋外設置", requireBoth:false,
+   panels:[P(3.52,8,397650+58900+315000),P(4.4,10,397650+58900+335000),P(5.28,12,397650+58900+345000),P(6.6,15,397650+58900+355000),P(7.92,18,397650+58900+365000)],
+   bats:[B("7.4kWh",580250+200000),B("9.9kWh",716650+200000),B("14.9kWh",1130250+200000+50000),B("19.9kWh",1414600+200000+50000)]},
+ ]},
+ {id:"nt1", tab:"ハンファNT1", maker:"ハンファ", color:"var(--hanwha)", module:"Re.RISE-NT1 445（ハンファジャパン）", dim:[1722,1134], unit:45000, sets:[
+  {id:"nt1-q", short:"Re.RISE-NT1 445 + Q.READY", set:"Q.READY ハイブリッド(屋外)", panelNote:"パワコンのみ可（5.9kw)", batNote:"屋外設置のみ", requireBoth:false,
+   panels:[P(3.56,8,187000+40000+8000+315000),P(4.45,10,187000+40000+8000+335000),P(5.34,12,187000+40000+8000+345000),P(6.675,15,187000+40000+8000+355000),P(8.01,18,187000+40000+8000+375000)],
+   bats:[B("7.7kWh",780000+200000),B("9.7kWh",868000+200000)]},
+  {id:"nt1-e", short:"Re.RISE-NT1 445 + ENERICH", set:"ENERICH ハイブリッド(屋外)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン含む・屋外設置", requireBoth:true,
+   panels:[P(3.56,8,315000-60000),P(4.45,10,335000-60000),P(5.34,12,345000-60000),P(6.675,15,355000-60000),P(8.01,18,375000-60000)],
+   bats:[B("4.9kWh",695000+200000),B("9.9kWh",951000+200000+50000),B("14.8kWh",1207000+200000+50000*2),B("19.8kWh",1463000+200000+50000*4)]},
+  {id:"nt1-n", short:"Re.RISE-NT1 445 + ニチコンES-T5", set:"ニチコンES-T5 トライブリッド(屋外)", panelNote:"パワコンのみ可(5.9kw)", batNote:"パワコン含む・屋外設置", requireBoth:false,
+   panels:[P(3.56,8,397650+58900+315000),P(4.45,10,397650+58900+335000),P(5.34,12,397650+58900+345000),P(6.675,15,397650+58900+355000),P(8.01,18,397650+58900+375000)],
+   bats:[B("7.4kWh",580250+200000),B("9.9kWh",716650+200000),B("14.9kWh",1130250+200000+50000),B("19.9kWh",1414600+200000+50000)]},
+ ]},
+ {id:"cs", tab:"カナディアン", maker:"カナディアン", color:"var(--canadian)", module:"CS6.2-48TM-465（カナディアン）", dim:[1762,1134], unit:50000, sets:[
+  {id:"cs-e1", short:"CS6.2-48TM-465 + E1", set:"E1(屋外)", panelNote:"パワコンのみ可(5.9kw)", batNote:"屋外設置のみ（E1長府工産）", requireBoth:false,
+   panels:[P(3.72,8,188000+36000+6890+20000+315000),P(4.65,10,188000+36000+6890+20000+335000),P(5.58,12,188000+36000+6890+20000+345000),P(6.97,15,188000+36000+6890+20000+355000),P(8.37,18,188000+36000+6890+20000+375000)],
+   bats:[B("9.7kWh",822450+200000)]},
+  {id:"cs-ep", short:"CS6.2-48TM-465 + EPCube", set:"EPCube(屋外)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン含む・屋外設置", requireBoth:true,
+   panels:[P(3.72,8,315000),P(4.65,10,335000),P(5.58,12,345000),P(6.97,15,355000),P(8.37,18,375000)],
+   bats:[B("6.6kWh",871000+200000),B("9.9kWh",1033000+200000+50000),B("13.3kWh",1195000+200000+50000*2)]},
+  {id:"cs-n", short:"CS6.2-48TM-465 + ニチコンES-T5", set:"ニチコンES-T5 トライブリッド(屋外)", panelNote:"パワコンのみ可(5.9kw)", batNote:"パワコン含む・屋外設置", requireBoth:false,
+   panels:[P(3.72,8,406500+315000),P(4.65,10,406500+335000),P(5.58,12,406500+345000),P(6.97,15,406500+355000),P(8.37,18,406500+375000)],
+   bats:[B("7.4kWh",482900+200000),B("9.9kWh",571900+200000),B("14.9kWh",956900+200000+50000),B("19.9kWh",1134900+200000+50000)]},
+ ]},
+ {id:"ch", tab:"長州", maker:"長州産業", color:"var(--choshu)", module:"JAPAN BLACK 390W CS-390N11（長州）", dim:[1544,1148], unit:55000, sets:[
+  {id:"ch-pv", short:"CS-390N11 + CB-P97BM06A", set:"スマートPVマルチ(屋外)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン含む・屋内外設置\nCB-P(65・98・164)M06A", requireBoth:true,
+   panels:[P(3.9,10,315000),P(4.68,12,335000),P(5.85,15,345000),P(7.02,18,365000),P(8.19,21,375000)],
+   bats:[B("6.5kWh",897580+200000),B("9.8kWh",1121950+200000),B("16.4kWh",1656670+200000)]},
+  {id:"ch-ssi", short:"CS-390N11 + SSI-TL55B6CS", set:"パワコンのみ SSI-TL55B6CS(屋外)", panelNote:"屋外パワコン・蓄電池無し", batNote:"", requireBoth:false,
+   panels:[P(3.9,10,182700+9900+42400+315000),P(4.68,12,182700+9900+42400+335000),P(5.85,15,182700+9900+42400+345000),P(7.02,18,182700+9900+42400+365000),P(8.19,21,182700+9900+42400+375000)],
+   bats:[]},
+ ]},
+ {id:"sh", tab:"シャープ", maker:"シャープ", color:"var(--sharp)", module:"NU458PU（シャープ）", dim:[1761,1133], unit:47000, sets:[
+  {id:"sh-b", short:"NU458PU + シャープ蓄電池", set:"シャープ蓄電池 創蓄システム(PCS 5.9kW)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン5.9kW(JH59TF4)・自動切替盤100A含む", requireBoth:true, unit:42000, warranty:"sotiku",
+   panels:[P(3.664,8,315000),P(4.58,10,335000),P(5.496,12,345000),P(6.87,15,355000),P(8.244,18,375000)],
+   bats:[B("7.7kWh",760000+55000+200000),B("11.5kWh",900000+55000+200000),B("15.4kWh",1220000+55000+200000+50000)]},
+  {id:"sh-pv", short:"NU458PU + PVシステム", set:"PVシステム（パワコン・モニタ込）", panelNote:"太陽光のみ・蓄電池無し\n自動切替盤100A（55,000円）含む", batNote:"", requireBoth:false, unit:83000, warranty:"pv",
+   panels:[P(3.664,8,315000+55000),P(4.58,10,335000+55000),P(5.496,12,345000+55000),P(6.87,15,355000+55000),P(8.244,18,375000+55000)],
+   bats:[]},
+ ]},
+];
+// ===== V2H / V2X（2026/12/3 V2H・V2X施工単価PDFより。対応セットのみ選択可） =====
+// 材料 = 機器 + ケーブル・部材セット等。工事費は太陽光・蓄電池と同時なら200,000円、V2H/V2Xだけの単体工事なら230,000円。
+const V2H_WORK = {with:200000, solo:230000};
+const V2H = {
+  // Q.READY・E1：ニチコン EVパワー・ステーション
+  evps:{kind:"V2H", opts:[{label:"EVパワー・ステーション", mat:838000+85000+67000,
+    parts:"EVパワー・ステーション（自動切替開閉器無し）838,000円、施工ケーブルセット5 85,000円、設置部材セット4 67,000円"}]},
+  // ニチコン ES-T5：ES-PL1
+  espl1:{kind:"V2H", opts:[{label:"ES-PL1", mat:600000+14200+14200,
+    parts:"ES-PL1 600,000円、V2H通信ケーブル(40m) 14,200円、V2Hポッド通信ケーブル(30m) 14,200円"}]},
+  // 長州 スマートPVマルチ：V2X
+  choshu:{kind:"V2X", opts:[{label:"単機能V2Xシステム（一般タイプ）", mat:802900,
+    parts:"単機能V2Xシステム（一般タイプ）802,900円"}]},
+};
+const V2H_OF = {"nbc-q":"evps","nt1-q":"evps","cs-e1":"evps","nbc-n":"espl1","nt1-n":"espl1","cs-n":"espl1","ch-pv":"choshu"};
+// ===== シャープ 15年機器保証・10年総合補償（動産保険）料金表【TFパワコン】2026年7月適用 =====
+// シャープは加入必須。機器保証は無償、総合補償の保険料（非課税）を仕入（材料代）に加算する。客出しでは「保証無料付帯」と表示し、保険料は別に出さない。
+// 太陽光システム容量の区分：①1kW未満 ②1〜2kW未満 … ⑮14〜15kW未満 ⑯15〜17.5kW未満 ⑰17.5〜20kW未満
+const SHARP_WARRANTY = {
+  pv:      [7200,10270,13850,17440,21220,24910,28800,32690,36580,39660,42110,45490,48980,51940,55320,58700,66790],
+  "7.7":   [28740,31810,35390,38980,42760,46450,50340,54230,58120,61200,63650,67030,70520,73480,76860,80240,88330],
+  "11.5":  [41920,44990,48570,52160,55940,59630,63520,67410,71300,74380,76830,80210,83700,86660,90040,93420,101510],
+  "15.4":  [44000,47070,50650,54240,58020,61710,65600,69490,73380,76460,78910,82290,85780,88740,92120,95500,103590],
+};
+const WARRANTY_TXT = "15年機器保証・10年総合補償 無料付帯";
+function warrantyIdx(kw){ return kw < 15 ? Math.floor(kw) : kw < 17.5 ? 15 : 16; }
+// s.warranty: "pv"（太陽光のみ）/ "sotiku"（創蓄：選択中の蓄電池容量の行。未選択時は7.7kWhの行）
+function warrantyFee(s, p, bi){
+  if (!s.warranty || !p) return 0;
+  const row = s.warranty==="pv" ? "pv" : String(s.bats[bi!=null ? bi : 0].kwh);
+  return SHARP_WARRANTY[row][warrantyIdx(p.kw)];
+}
+const ALLSETS = MAKERS.flatMap(m => m.sets.map(s => Object.assign(s, {mk:m, v2h: V2H[V2H_OF[s.id]] || null})));
+const FOOTNOTES = ["※上記蓄電池価格は、同時施工時の金額となります。","※架台は、選択中の架台（通常架台は金属縦ハゼ 掴み金物）で積算しております。","※価格は目安の為、変更になる場合があります。（2026年12月更新）"];
+const STAFF_PASSCODE = "0000";
+const CONSTRUCTION = [["〜4kW",305000],["4.01〜5kW",315000],["5.01〜6kW",325000],["6.01〜7kW",335000],["7.01〜8kW",345000],["8.01〜9kW",355000],["9.01〜10kW",365000]];
+
+// ===== 屋根の広さから枚数を決める（2026/12/17 追加） =====
+// パネル寸法 dim = [長辺, 短辺]（mm、各メーカー公表の外形寸法）。
+// 置き方：屋根1面に同じ向きで並べる。縦置き（長辺を屋根の流れ方向＝たて）と横置きの両方を試し、多く載る方を採用。
+// 余白：屋根の端から全周に同じ幅（初期 30cm、画面で変更可）。パネル同士のすき間 20mm。
+// 上限：各セットの価格表の最大枚数まで（パワコン5.9kWの範囲）。それを超える分は要相談。
+const PANEL_GAP = 20;
+const ROOF_DEFAULT = {h:"", w:"", m:0.3};
+function fitLine(len, size){ return len < size ? 0 : Math.floor((len + PANEL_GAP) / (size + PANEL_GAP)); }
+function roofFit(dim, roof){
+  const h = parseFloat(roof.h), w = parseFloat(roof.w), m = parseFloat(roof.m);
+  if (!(h>0) || !(w>0)) return null;
+  const mm = isNaN(m) || m<0 ? 0 : m;
+  const H = (h - 2*mm)*1000, W = (w - 2*mm)*1000;
+  if (H<=0 || W<=0) return {n:0, rows:0, cols:0, dir:"縦置き"};
+  const [L, S] = dim;
+  const tate = {rows:fitLine(H, L), cols:fitLine(W, S), dir:"縦置き"};
+  const yoko = {rows:fitLine(H, S), cols:fitLine(W, L), dir:"横置き"};
+  const a = tate.rows*tate.cols, b = yoko.rows*yoko.cols;
+  const best = b > a ? yoko : tate;
+  return Object.assign({n: best.rows*best.cols}, best);
+}
+// 固定費のうち kW工事費（＋申請費）の部分。価格表の各段の固定費と一致する（4kW以下 315,000円、それ以上は kW工事費＋申請費20,000円）
+const CONSTR_BANDS = [[4,305000],[5,315000],[6,325000],[7,335000],[8,345000],[9,355000],[10,365000],[11,375000],[12,385000],[13,395000],[14,415000]];
+function constrFixed(kw){
+  if (kw <= 4) return 315000;
+  const b = CONSTR_BANDS.find(([up]) => kw <= up + 1e-9) || CONSTR_BANDS[CONSTR_BANDS.length-1];
+  return b[1] + 20000;
+}
+// 枚数を自由に決めた時のパネル行（kW・枚数・固定費）。機器などの固定費は価格表の最初の段から求める
+function panelForCount(s, n){
+  const tier = s.panels.find(p=>p.n===n);
+  if (tier) return tier;  // 価格表にある枚数は、価格表の行をそのまま使う
+  const p0 = s.panels[0], watt = p0.kw / p0.n;
+  const kw = Math.round(n * watt * 1000) / 1000;
+  return {kw, n, fixed: (p0.fixed - constrFixed(p0.kw)) + constrFixed(kw), custom:true};
+}
+function maxPanels(s){ return Math.max(...s.panels.map(p=>p.n)); }
+// 屋根モードでの状態：fit（屋根に載る枚数）、cap（セット上限）、n（計算に使う枚数）
+function roofPlan(s, cur){
+  const f = roofFit(s.mk.dim, st.roof || ROOF_DEFAULT);
+  if (!f) return {fit:null};
+  const cap = maxPanels(s), limit = Math.min(f.n, cap);
+  const n = cur.n!=null ? Math.max(1, Math.min(cur.n, limit)) : limit;
+  return {fit:f, cap, limit, n, p: n>0 ? panelForCount(s, n) : null};
+}
+// 今選ばれている太陽光（kWモードは価格表の段、屋根モードは屋根から計算した枚数）
+function curPanel(s, cur){
+  if (st.inMode === "roof") return roofPlan(s, cur).p || null;
+  return cur.p!=null ? s.panels[cur.p] : null;
+}
+
+// ===== 計算 =====
+function roundUpK(v){ const q = Math.round(v/1000*1e6)/1e6; return Math.ceil(q)*1000; }
+// シャープは保証料（総合補償保険料）を太陽光側の仕入に加算（bi = 選択中の蓄電池）
+function panelCost(s, p, mount, bi){ const m = MOUNTS.find(x=>x.id===mount)||MOUNTS[0]; return ((s.unit ?? s.mk.unit) + m.adj)*p.kw + p.fixed + m.perPanel*p.n + warrantyFee(s, p, bi); }
+function price(cost, margin){ return roundUpK(Math.round(cost*100)/100/(1-margin)); }
+function vOpt(s, vi){ return s.v2h && vi!=null ? s.v2h.opts[vi] || null : null; }
+function setTotal(s, sel, st){
+  const bi = sel.b, pv = curPanel(s, sel);
+  const pp = pv ? price(panelCost(s, pv, st.mount, bi), st.margin) : null;
+  const bp = bi!=null ? price(s.bats[bi].cost, st.margin) : null;
+  const vo = vOpt(s, sel.v), vp = vo ? price(vo.mat + V2H_WORK.with, st.margin) : null;
+  if (pp==null && bp==null && vo) return {total: price(vo.mat + V2H_WORK.solo, st.margin), solo:true};
+  if (pp==null) return {total:null, reason: st.inMode==="roof" ? (roofPlan(s, sel).fit ? "屋根に載る枚数がありません" : "屋根のたて・よこを入力してください") : bi!=null ? "太陽光パネル容量を選択してください" : null};
+  if (s.requireBoth && bp==null) return {total:null, reason:"蓄電池も選択すると価格が表示されます"};
+  return {total: pp + (bp||0) + (vp||0)};
+}
+
+// ===== 状態 =====
+const DEFAULT_SEL = {"nbc-q":{p:2,b:1},"nbc-n":{p:2,b:null},"nt1-q":{p:2,b:1},"nt1-n":{p:2,b:null},"cs-e1":{p:2,b:0}};
+const KEY = "solar-price-app-v2";
+// 取扱い停止中のセット（ENERICHは JC-STAR 未取得のため初期は非表示。営業モードの「表示するセット」で切替）
+const DEFAULT_HIDDEN = {"nbc-e":true, "nt1-e":true};
+let st = {tab:"nbc", mount:"normal", inMode:"kw", roof:Object.assign({}, ROOF_DEFAULT), link:true, margin:0.15, cust:{name:"",site:"",staff:""}, sel:JSON.parse(JSON.stringify(DEFAULT_SEL)), hidden:Object.assign({}, DEFAULT_HIDDEN)};
+let staff = false, askPass = false, passErr = "", confirmReset = false;
+try{ const saved = JSON.parse(localStorage.getItem(KEY)||"null"); if(saved) st = Object.assign(st, saved); }catch(e){}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(st)); }catch(e){} }
+function isVisible(s){ return !(st.hidden && st.hidden[s.id]); }
+function sel(id){ return st.sel[id] || (st.sel[id] = {p:null,b:null,v:null,n:null}); }
+function nearest(list, val, key){ let bi=null, bd=Infinity; list.forEach((x,i)=>{ const d=Math.abs(x[key]-val); if(d<bd-1e-9){bd=d;bi=i;} }); return bi; }
+
+function choose(setId, kind, idx){
+  const s = ALLSETS.find(x=>x.id===setId), cur = sel(setId);
+  const next = cur[kind]===idx ? null : idx;
+  cur[kind] = next;
+  if (st.link){
+    ALLSETS.forEach(t=>{
+      if (t.id===setId) return;
+      const ts = sel(t.id);
+      if (kind==="p") ts.p = next==null ? null : nearest(t.panels, s.panels[next].kw, "kw");
+      else if (kind==="b"){ if (t.bats.length) ts.b = next==null ? null : nearest(t.bats, s.bats[next].kwh, "kwh"); }
+      else if (kind==="v"){ ts.v = next==null || !t.v2h ? null : Math.min(next, t.v2h.opts.length-1); }
+    });
+  }
+  save(); render();
+}
+
+// ===== 描画 =====
+const yen = v => v==null ? "—" : v.toLocaleString("ja-JP");
+const esc = t => String(t).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const kwTxt = kw => (Math.round(kw*1000)/1000).toString();
+
+function renderTabs(){
+  const tabs = MAKERS.map(m=>[m.id,m.tab]).concat([["cmp","比較"]]);
+  if (staff) tabs.push(["cust","顧客情報"]);
+  if (!tabs.some(t=>t[0]===st.tab)) st.tab = "nbc";
+  document.getElementById("tabs").innerHTML = tabs.map(([id,l])=>`<button class="tab" role="tab" type="button" data-tab="${id}" aria-selected="${st.tab===id}">${l}</button>`).join("");
+}
+function renderBar(){
+  document.getElementById("modeSeg").innerHTML = [["kw","容量（kW）で選ぶ"],["roof","屋根の広さで決める"]].map(([id,l])=>`<button type="button" data-mode="${id}" aria-pressed="${st.inMode===id}">${l}</button>`).join("");
+  document.getElementById("mountSeg").innerHTML = MOUNTS.map(m=>`<button type="button" data-mount="${m.id}" aria-pressed="${st.mount===m.id}">${m.name}</button>`).join("");
+  document.getElementById("linkToggle").checked = !!st.link;
+  const cb = document.getElementById("confirmBox");
+  cb.hidden = !confirmReset;
+  cb.innerHTML = confirmReset ? `<div class="confirm"><span>全メーカーの選択・屋根の広さ・顧客名などの入力を消して、架台を通常架台に戻します。</span><span class="spacer"></span><button class="btn" type="button" data-act="cancelReset">やめる</button><button class="btn primary" type="button" data-act="doReset">リセットする</button></div>` : "";
+  document.getElementById("staffBtn").classList.toggle("on", staff);
+  document.getElementById("staffBtn").setAttribute("aria-label", staff ? "営業モードを終了" : "営業モード");
+  const c = st.cust, parts = [c.name && c.name+" 様", c.site].filter(Boolean);
+  document.getElementById("custLine").textContent = parts.join("　");
+}
+function setCard(s){
+  const cur = sel(s.id), r = setTotal(s, cur, st);
+  const pv = curPanel(s, cur);
+  const pOpts = st.inMode==="roof" ? roofBlock(s, cur) : s.panels.map((p,i)=>{
+    const pr = price(panelCost(s,p,st.mount,cur.b), st.margin);
+    return `<button type="button" class="opt" data-set="${s.id}" data-kind="p" data-i="${i}" aria-pressed="${cur.p===i}"><span class="dot"></span><span><span class="k">${kwTxt(p.kw)}kW</span> <span class="sub">${p.n}枚</span></span><span class="p">${yen(pr)}</span></button>`;
+  }).join("");
+  const bOpts = s.bats.length ? s.bats.map((b,i)=>`<button type="button" class="opt" data-set="${s.id}" data-kind="b" data-i="${i}" aria-pressed="${cur.b===i}"><span class="dot"></span><span class="k">${b.label}</span><span class="p">${yen(price(b.cost, st.margin))}</span></button>`).join("") : `<p class="empty">蓄電池の設定はありません</p>`;
+  const vOpts = s.v2h ? `<div class="opts">${s.v2h.opts.map((o,i)=>`<button type="button" class="opt" data-set="${s.id}" data-kind="v" data-i="${i}" aria-pressed="${cur.v===i}"><span class="dot"></span><span class="k" style="font-size:.95rem">${esc(o.label)}</span><span class="p">${yen(price(o.mat+V2H_WORK.with, st.margin))}</span></button>`).join("")}</div>${s.v2h.opts.map(o=>`<div class="note">太陽光・蓄電池と同時工事の金額です。${esc(s.v2h.kind)}だけの単体工事は ${yen(price(o.mat+V2H_WORK.solo, st.margin))}円（太陽光・蓄電池を選ばずに${esc(s.v2h.kind)}だけ選ぶと単体工事で計算）${staff?`\n仕入（営業モードのみ表示）：${esc(o.parts)}／工事費 同時 ${yen(V2H_WORK.with)}円・単体 ${yen(V2H_WORK.solo)}円`:""}</div>`).join("")}` : `<p class="empty">このセットはV2H非対応です</p>`;
+  const sumHtml = r.total!=null ? `<span class="sum">${yen(r.total)}<small>円（税別）</small></span>` : `<span class="sum dim">—</span>`;
+  return `<section class="set" aria-label="${esc(s.short)}">
+    <div class="set-h"><span class="name">${esc(s.set)}</span><span class="mod">${esc(s.mk.module)}</span>${s.requireBoth?'<span class="chip req">パネル＋蓄電池セット</span>':''}${s.warranty?'<span class="chip req">保証無料付帯</span>':''}</div>
+    <div class="set-b">
+      <div class="col"><h3>${st.inMode==="roof"?"太陽光パネル（屋根の広さから計算）":"太陽光パネル容量"}</h3><div class="opts">${pOpts}</div><div class="note">${esc(s.panelNote)}</div>${s.warranty?`<div class="note">${esc(WARRANTY_TXT)}${staff?`\n仕入（営業モードのみ表示）：総合補償保険料（非課税）を太陽光の金額に含む${pv?`（${kwTxt(pv.kw)}kW${s.warranty==="pv"?"・太陽光のみ":"・蓄電池"+s.bats[cur.b!=null?cur.b:0].label+(cur.b==null?"で仮計算":"")}：${yen(warrantyFee(s,pv,cur.b))}円）`:""}`:""}</div>`:''}</div>
+      <div class="col"><h3>蓄電池容量</h3><div class="opts">${bOpts}</div>${s.batNote?`<div class="note">${esc(s.batNote)}</div>`:''}</div>
+      <div class="col v2h"><h3>${s.v2h ? s.v2h.kind+"（電気自動車連携）" : "V2H"}</h3>${vOpts}</div>
+    </div>
+    <div class="set-f"><span class="lab">参考合計価格（${MOUNTS.find(m=>m.id===st.mount).name}）</span>${r.reason?`<span class="hint">${r.reason}</span>`:''}${r.solo?`<span class="hint">${esc(s.v2h.kind)}単体工事</span>`:''}${sumHtml}</div>
+  </section>`;
+}
+// 屋根モードのパネル欄：載る枚数・置き方・kW・金額と、枚数の増減ボタン
+function roofBlock(s, cur){
+  const r = roofPlan(s, cur);
+  if (!r.fit) return `<p class="empty">上の「屋根の広さ」に、たて・よこを入力してください</p>`;
+  const f = r.fit, dimTxt = `パネル寸法 ${yen(s.mk.dim[0])}×${yen(s.mk.dim[1])}mm`;
+  if (!r.p) return `<p class="empty">この屋根の大きさでは、このパネルは載りません（${dimTxt}）</p>`;
+  const pr = price(panelCost(s, r.p, st.mount, cur.b), st.margin);
+  const lines = [`屋根に載る枚数：最大 ${f.n}枚（${f.dir} ${f.rows}段×${f.cols}列）`, dimTxt];
+  if (f.n > r.cap) lines.push(`このセットは ${r.cap}枚（${kwTxt(panelForCount(s,r.cap).kw)}kW）までで計算します。それ以上は要相談`);
+  if (r.n < r.limit) lines.push(`枚数を減らして計算中（最大 ${r.limit}枚）`);
+  return `<div class="opt" aria-pressed="true" style="cursor:default"><span class="dot"></span><span><span class="k">${kwTxt(r.p.kw)}kW</span> <span class="sub">${r.p.n}枚</span></span><span class="p">${yen(pr)}</span></div>
+    <div class="stepper"><button type="button" class="btn" data-act="nDown" data-sid="${s.id}" ${r.n<=1?"disabled":""} aria-label="1枚減らす">− 1枚</button><button type="button" class="btn" data-act="nUp" data-sid="${s.id}" ${r.n>=r.limit?"disabled":""} aria-label="1枚増やす">＋ 1枚</button>${cur.n!=null&&r.n<r.limit?`<button type="button" class="btn" data-act="nMax" data-sid="${s.id}">最大に戻す</button>`:""}</div>
+    <div class="note">${esc(lines.join("\n"))}</div>`;
+}
+function makerView(m){
+  const vis = m.sets.filter(isVisible);
+  const off = m.sets.filter(s=>!isVisible(s)).map(s=>s.set.split(" ")[0]);
+  return vis.map(setCard).join("") + (off.length?`<p class="note" style="margin:0">取扱い停止中のため非表示：${esc(off.join("・"))}</p>`:"") + `<div class="footnotes">${FOOTNOTES.map(f=>`<span>${f}</span>`).join("")}</div>`;
+}
+function compareRows(){
+  return ALLSETS.filter(isVisible).map(s=>{ const cur=sel(s.id), r=setTotal(s,cur,st);
+    const pv = curPanel(s, cur);
+    return {s, kw: pv ? kwTxt(pv.kw)+"kW" : "—", n: pv ? pv.n+"枚" : "", bat: s.bats.length ? (cur.b!=null ? s.bats[cur.b].label : "—") : "なし", v2h: s.v2h ? (vOpt(s,cur.v) ? vOpt(s,cur.v).label+(r.solo?"（単体工事）":"") : "—") : "非対応", total:r.total, reason:r.reason};});
+}
+function compareView(){
+  // 他のセットで蓄電池を選んでいる時は、蓄電池なしのセット（長州 SSI）を比較から外す
+  const anyBat = ALLSETS.some(s=>isVisible(s) && s.bats.length && sel(s.id).b!=null);
+  // 安い順（金額が出ないプランは最後）に並べ、順位を付ける（同額は同順位）
+  const rows = compareRows().filter(r=>!(anyBat && r.s.bats.length===0)).sort((a,b)=>(a.total==null)-(b.total==null) || (a.total??0)-(b.total??0));
+  rows.forEach((r,i)=>{ r.rank = r.total==null ? null : (i>0 && rows[i-1].total===r.total ? rows[i-1].rank : i+1); });
+  const rk = r=>r.rank!=null?`<span class="rank${r.rank===1?' r1':''}">${r.rank}位</span>`:`<span class="rank dim">—</span>`;
+  const vals = rows.filter(r=>r.total!=null).map(r=>r.total), min = vals.length>1 ? Math.min(...vals) : null;
+  const c = st.cust;
+  const meta = [c.name && "お客様："+c.name+" 様", c.site && "現場："+c.site, c.staff && "担当："+c.staff, "架台："+MOUNTS.find(m=>m.id===st.mount).name].filter(Boolean).map(esc).join("　");
+  const tr = rows.map(r=>{ const best = min!=null && r.total===min;
+    return `<tr class="${best?'best':''}"><td class="num" style="text-align:center">${rk(r)}</td><td><span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span></td><td>${esc(r.s.short)}${r.s.warranty?`<br><span class="dim" style="font-size:.78rem">${esc(WARRANTY_TXT)}</span>`:''}</td><td class="num">${r.kw} <span class="dim">${r.n}</span></td><td class="num">${esc(r.bat)}</td><td class="num${r.v2h==="非対応"?" dim":""}">${esc(r.v2h)}</td><td class="num price">${r.total!=null?yen(r.total):`<span class="dim" style="font-size:.78rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}${best?'<span class="badge">最安</span>':''}</td></tr>`;}).join("");
+  const cards = rows.map(r=>{ const best = min!=null && r.total===min;
+    return `<div class="ccard ${best?'best':''}"><div>${rk(r)}<span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span>${best?'<span class="badge">最安</span>':''}</div><div>${esc(r.s.short)}${r.s.warranty?`<br><span class="dim" style="font-size:.78rem">${esc(WARRANTY_TXT)}</span>`:''}</div><div class="row"><span>太陽光 ${r.kw} ${r.n}</span><span>蓄電池 ${esc(r.bat)}</span><span>V2H ${esc(r.v2h)}</span></div><div class="tot">${r.total!=null?yen(r.total)+'<small style="font-size:.8rem;font-weight:500"> 円</small>':`<span class="dim" style="font-size:.85rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}</div></div>`;}).join("");
+  return `<div class="cmp-head"><h2>プラン比較（安い順）</h2><span class="meta">${meta}</span></div>
+  <div class="tablebox"><table><thead><tr><th style="text-align:center">順位</th><th>メーカー</th><th>組み合わせ</th><th style="text-align:right">太陽光</th><th style="text-align:right">蓄電池</th><th style="text-align:right">V2H/V2X</th><th style="text-align:right">参考合計価格（税別）</th></tr></thead><tbody>${tr}</tbody></table></div>
+  <div class="cards">${cards}</div>
+  ${anyBat?'<p class="note" style="margin:0">蓄電池を選択中のため、蓄電池なしのプラン（長州 SSI-TL55B6CS・シャープ PVシステム）は比較に表示していません。</p>':''}
+  <div class="footnotes">${FOOTNOTES.map(f=>`<span>${f}</span>`).join("")}</div>`;
+}
+function custView(){
+  const c = st.cust, m = MOUNTS.find(x=>x.id===st.mount);
+  return `<section class="panel"><h2>顧客情報</h2>
+    <div class="fields">
+      <label class="field">顧客名<input id="f-name" data-cust="name" value="${esc(c.name)}" placeholder="例：山田 太郎"></label>
+      <label class="field">現場名<input id="f-site" data-cust="site" value="${esc(c.site)}" placeholder="例：福岡市南区○○"></label>
+      <label class="field">担当者<input id="f-staff" data-cust="staff" value="${esc(c.staff)}" placeholder="例：吉田"></label>
+    </div></section>
+  <section class="panel"><h2>利益率（営業モードのみ表示）</h2>
+    <div class="margin"><input type="range" id="f-margin-r" min="0" max="40" step="0.5" value="${st.margin*100}"><input type="number" id="f-margin-n" min="0" max="60" step="0.5" value="${+(st.margin*100).toFixed(1)}"> %</div>
+    <p class="note" style="margin:0">税別価格 = ROUNDUP（仕切合計 ÷（1 − 利益率）, 千円単位）。全メーカーの金額に反映されます。</p></section>
+  <section class="panel"><h2>表示するセット</h2>
+    <p class="note" style="margin:0">チェックを外したセットは、各メーカー画面と比較から消えます（この端末に保存）。ENERICHはJC-STAR未取得のため、最初は外しています。</p>
+    <div class="fields">${ALLSETS.map(s=>`<label class="switch"><input type="checkbox" id="vis-${s.id}" data-vis="${s.id}" ${isVisible(s)?"checked":""}>${esc(s.mk.tab)}：${esc(s.short)}</label>`).join("")}</div></section>
+  <section class="panel"><h2>架台の計算条件</h2>
+    <div class="kv"><span>選択中</span><span>${m.name}</span><span>ハルソーラーFLAT</span><span>kW単価 −5,000円、架台原価 8,500円 × 枚数</span><span>ハルソーラーPLUS</span><span>kW単価 −5,000円、架台原価 11,000円 × 枚数</span></div></section>
+  <section class="panel"><h2>参考：kW工事費・蓄電池関連</h2>
+    <div class="kv">${CONSTRUCTION.map(([a,b])=>`<span>${a}</span><span>${yen(b)}円</span>`).join("")}<span>蓄電池</span><span>200,000円</span><span>蓄電池追加</span><span>50,000円</span><span>申請費</span><span>20,000円</span></div></section>`;
+}
+function lockView(){
+  return `<form class="lock" id="lockForm"><span>営業モードの合言葉</span><input id="f-pass" type="password" inputmode="numeric" autocomplete="off"><button class="btn primary" type="submit">開く</button><button class="btn" type="button" data-act="cancelPass">閉じる</button>${passErr?`<span class="err">${passErr}</span>`:''}</form>`;
+}
+// 屋根の入力欄（入力中にカーソルが消えないよう、モード切替・リセットの時だけ描き直す）
+function renderRoof(){
+  const box = document.getElementById("roofBox"), on = st.inMode==="roof";
+  box.hidden = !on;
+  if (!on){ box.innerHTML = ""; return; }
+  const r = st.roof || (st.roof = Object.assign({}, ROOF_DEFAULT));
+  box.innerHTML = `<section class="roof" aria-label="屋根の広さ"><h2>屋根の広さ（パネルを載せる屋根1面）</h2>
+    <div class="fields">
+      <label class="field">たて（m）軒先 → 棟<input type="number" inputmode="decimal" min="0" step="0.01" data-roof="h" value="${esc(r.h)}" placeholder="例：4.5"></label>
+      <label class="field">よこ（m）軒の幅<input type="number" inputmode="decimal" min="0" step="0.01" data-roof="w" value="${esc(r.w)}" placeholder="例：9.0"></label>
+      <label class="field">屋根の端の余白（m）<input type="number" inputmode="decimal" min="0" step="0.05" data-roof="m" value="${esc(r.m)}"></label>
+    </div>
+    <p class="note" style="margin:0">各メーカーのパネル寸法で、縦置き・横置きのうち多く載る方の枚数を計算します（パネルのすき間 2cm、余白は屋根の全周）。屋根の形や障害物は考慮していないため、最終枚数は現地調査で確認してください。屋根の大きさが分からない時は「容量（kW）で選ぶ」に切り替えてください。</p>
+  </section>`;
+}
+function render(){
+  renderTabs(); renderBar();
+  const v = document.getElementById("view");
+  let html = askPass ? lockView() : "";
+  if (st.tab==="cmp") html += compareView();
+  else if (st.tab==="cust" && staff) html += custView();
+  else html += makerView(MAKERS.find(m=>m.id===st.tab)||MAKERS[0]);
+  v.innerHTML = html;
+  if (askPass){ const p=document.getElementById("f-pass"); p && p.focus(); }
+}
+
+// ===== 操作 =====
+document.addEventListener("click", e=>{
+  const t = e.target.closest("button"); if(!t) return;
+  if (t.dataset.tab){ st.tab=t.dataset.tab; save(); render(); window.scrollTo({top:0}); return; }
+  if (t.dataset.mount){ st.mount=t.dataset.mount; save(); render(); return; }
+  if (t.dataset.mode){ st.inMode=t.dataset.mode; save(); renderRoof(); render(); return; }
+  if (t.dataset.set){ choose(t.dataset.set, t.dataset.kind, +t.dataset.i); return; }
+  if (t.id==="resetBtn"){ confirmReset=true; render(); return; }
+  if (t.id==="staffBtn"){ if(staff){ staff=false; if(st.tab==="cust") st.tab="cmp"; } else { askPass=true; passErr=""; } render(); return; }
+  const a = t.dataset.act;
+  if (a==="nDown"||a==="nUp"||a==="nMax"){
+    const s = ALLSETS.find(x=>x.id===t.dataset.sid), cur = sel(s.id), r = roofPlan(s, cur);
+    cur.n = a==="nMax" ? null : Math.max(1, Math.min(r.limit, r.n + (a==="nUp"?1:-1)));
+    if (cur.n===r.limit) cur.n = null;
+    save(); render(); return;
+  }
+  if (a==="cancelReset"){ confirmReset=false; render(); }
+  if (a==="doReset"){ st.sel={}; st.mount="normal"; st.roof=Object.assign({}, ROOF_DEFAULT); st.cust={name:"",site:"",staff:""}; confirmReset=false; save(); renderRoof(); render(); }
+  if (a==="cancelPass"){ askPass=false; render(); }
+});
+document.addEventListener("change", e=>{
+  if(e.target.id==="linkToggle"){ st.link=e.target.checked; save(); }
+  if(e.target.dataset && e.target.dataset.vis){ st.hidden[e.target.dataset.vis] = !e.target.checked; save(); }
+});
+document.addEventListener("input", e=>{
+  const el = e.target;
+  if (el.dataset.roof){ st.roof[el.dataset.roof]=el.value; ALLSETS.forEach(s=>{ sel(s.id).n=null; }); save(); render(); return; }
+  if (el.dataset.cust){ st.cust[el.dataset.cust]=el.value; save(); renderBar(); }
+  if (el.id==="f-margin-r"||el.id==="f-margin-n"){
+    let v = parseFloat(el.value); if(isNaN(v)) return; v=Math.min(60,Math.max(0,v)); st.margin=v/100; save();
+    const other = document.getElementById(el.id==="f-margin-r"?"f-margin-n":"f-margin-r"); if(other) other.value=v;
+  }
+});
+document.addEventListener("submit", e=>{
+  if (e.target.id!=="lockForm") return; e.preventDefault();
+  if (document.getElementById("f-pass").value===STAFF_PASSCODE){ staff=true; askPass=false; st.tab="cust"; save(); }
+  else passErr="合言葉が違います";
+  render();
+});
+renderRoof(); render();
+</script>
