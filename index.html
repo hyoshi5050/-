@@ -212,10 +212,10 @@ const MAKERS = [
    bats:[]},
  ]},
  {id:"sh", tab:"シャープ", maker:"シャープ", color:"var(--sharp)", module:"NU458PU（シャープ）", unit:47000, sets:[
-  {id:"sh-b", short:"NU458PU + シャープ蓄電池", set:"シャープ蓄電池 創蓄システム(PCS 5.9kW)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン5.9kW(JH59TF4)・自動切替盤100A含む", requireBoth:true, unit:42000,
+  {id:"sh-b", short:"NU458PU + シャープ蓄電池", set:"シャープ蓄電池 創蓄システム(PCS 5.9kW)", panelNote:"蓄電池セットのみ(5.9kw)", batNote:"パワコン5.9kW(JH59TF4)・自動切替盤100A含む", requireBoth:true, unit:42000, warranty:"sotiku",
    panels:[P(3.664,8,315000),P(4.58,10,335000),P(5.496,12,345000),P(6.87,15,355000),P(8.244,18,375000)],
    bats:[B("7.7kWh",760000+55000+200000),B("11.5kWh",900000+55000+200000),B("15.4kWh",1220000+55000+200000+50000)]},
-  {id:"sh-pv", short:"NU458PU + PVシステム", set:"PVシステム（パワコン・モニタ込）", panelNote:"太陽光のみ・蓄電池無し\n自動切替盤100A（55,000円）含む", batNote:"", requireBoth:false, unit:83000,
+  {id:"sh-pv", short:"NU458PU + PVシステム", set:"PVシステム（パワコン・モニタ込）", panelNote:"太陽光のみ・蓄電池無し\n自動切替盤100A（55,000円）含む", batNote:"", requireBoth:false, unit:83000, warranty:"pv",
    panels:[P(3.664,8,315000+55000),P(4.58,10,335000+55000),P(5.496,12,345000+55000),P(6.87,15,355000+55000),P(8.244,18,375000+55000)],
    bats:[]},
  ]},
@@ -235,6 +235,23 @@ const V2H = {
     parts:"単機能V2Xシステム（一般タイプ）802,900円"}]},
 };
 const V2H_OF = {"nbc-q":"evps","nt1-q":"evps","cs-e1":"evps","nbc-n":"espl1","nt1-n":"espl1","cs-n":"espl1","ch-pv":"choshu"};
+// ===== シャープ 15年機器保証・10年総合補償（動産保険）料金表【TFパワコン】2026年7月適用 =====
+// シャープは加入必須。機器保証は無償、総合補償の保険料（非課税）を仕入（材料代）に加算する。客出しでは「保証無料付帯」と表示し、保険料は別に出さない。
+// 太陽光システム容量の区分：①1kW未満 ②1〜2kW未満 … ⑮14〜15kW未満 ⑯15〜17.5kW未満 ⑰17.5〜20kW未満
+const SHARP_WARRANTY = {
+  pv:      [7200,10270,13850,17440,21220,24910,28800,32690,36580,39660,42110,45490,48980,51940,55320,58700,66790],
+  "7.7":   [28740,31810,35390,38980,42760,46450,50340,54230,58120,61200,63650,67030,70520,73480,76860,80240,88330],
+  "11.5":  [41920,44990,48570,52160,55940,59630,63520,67410,71300,74380,76830,80210,83700,86660,90040,93420,101510],
+  "15.4":  [44000,47070,50650,54240,58020,61710,65600,69490,73380,76460,78910,82290,85780,88740,92120,95500,103590],
+};
+const WARRANTY_TXT = "15年機器保証・10年総合補償 無料付帯";
+function warrantyIdx(kw){ return kw < 15 ? Math.floor(kw) : kw < 17.5 ? 15 : 16; }
+// s.warranty: "pv"（太陽光のみ）/ "sotiku"（創蓄：選択中の蓄電池容量の行。未選択時は7.7kWhの行）
+function warrantyFee(s, p, bi){
+  if (!s.warranty || !p) return 0;
+  const row = s.warranty==="pv" ? "pv" : String(s.bats[bi!=null ? bi : 0].kwh);
+  return SHARP_WARRANTY[row][warrantyIdx(p.kw)];
+}
 const ALLSETS = MAKERS.flatMap(m => m.sets.map(s => Object.assign(s, {mk:m, v2h: V2H[V2H_OF[s.id]] || null})));
 const FOOTNOTES = ["※上記蓄電池価格は、同時施工時の金額となります。","※架台は、選択中の架台（通常架台は金属縦ハゼ 掴み金物）で積算しております。","※価格は目安の為、変更になる場合があります。（2026年12月更新）"];
 const STAFF_PASSCODE = "0000";
@@ -242,12 +259,13 @@ const CONSTRUCTION = [["〜4kW",305000],["4.01〜5kW",315000],["5.01〜6kW",3250
 
 // ===== 計算 =====
 function roundUpK(v){ const q = Math.round(v/1000*1e6)/1e6; return Math.ceil(q)*1000; }
-function panelCost(s, p, mount){ const m = MOUNTS.find(x=>x.id===mount)||MOUNTS[0]; return ((s.unit ?? s.mk.unit) + m.adj)*p.kw + p.fixed + m.perPanel*p.n; }
+// シャープは保証料（総合補償保険料）を太陽光側の仕入に加算（bi = 選択中の蓄電池）
+function panelCost(s, p, mount, bi){ const m = MOUNTS.find(x=>x.id===mount)||MOUNTS[0]; return ((s.unit ?? s.mk.unit) + m.adj)*p.kw + p.fixed + m.perPanel*p.n + warrantyFee(s, p, bi); }
 function price(cost, margin){ return roundUpK(Math.round(cost*100)/100/(1-margin)); }
 function vOpt(s, vi){ return s.v2h && vi!=null ? s.v2h.opts[vi] || null : null; }
 function setTotal(s, sel, st){
   const pi = sel.p, bi = sel.b;
-  const pp = pi!=null ? price(panelCost(s, s.panels[pi], st.mount), st.margin) : null;
+  const pp = pi!=null ? price(panelCost(s, s.panels[pi], st.mount, bi), st.margin) : null;
   const bp = bi!=null ? price(s.bats[bi].cost, st.margin) : null;
   const vo = vOpt(s, sel.v), vp = vo ? price(vo.mat + V2H_WORK.with, st.margin) : null;
   if (pp==null && bp==null && vo) return {total: price(vo.mat + V2H_WORK.solo, st.margin), solo:true};
@@ -310,16 +328,16 @@ function renderBar(){
 function setCard(s){
   const cur = sel(s.id), r = setTotal(s, cur, st);
   const pOpts = s.panels.map((p,i)=>{
-    const pr = price(panelCost(s,p,st.mount), st.margin);
+    const pr = price(panelCost(s,p,st.mount,cur.b), st.margin);
     return `<button type="button" class="opt" data-set="${s.id}" data-kind="p" data-i="${i}" aria-pressed="${cur.p===i}"><span class="dot"></span><span><span class="k">${kwTxt(p.kw)}kW</span> <span class="sub">${p.n}枚</span></span><span class="p">${yen(pr)}</span></button>`;
   }).join("");
   const bOpts = s.bats.length ? s.bats.map((b,i)=>`<button type="button" class="opt" data-set="${s.id}" data-kind="b" data-i="${i}" aria-pressed="${cur.b===i}"><span class="dot"></span><span class="k">${b.label}</span><span class="p">${yen(price(b.cost, st.margin))}</span></button>`).join("") : `<p class="empty">蓄電池の設定はありません</p>`;
   const vOpts = s.v2h ? `<div class="opts">${s.v2h.opts.map((o,i)=>`<button type="button" class="opt" data-set="${s.id}" data-kind="v" data-i="${i}" aria-pressed="${cur.v===i}"><span class="dot"></span><span class="k" style="font-size:.95rem">${esc(o.label)}</span><span class="p">${yen(price(o.mat+V2H_WORK.with, st.margin))}</span></button>`).join("")}</div>${s.v2h.opts.map(o=>`<div class="note">太陽光・蓄電池と同時工事の金額です。${esc(s.v2h.kind)}だけの単体工事は ${yen(price(o.mat+V2H_WORK.solo, st.margin))}円（太陽光・蓄電池を選ばずに${esc(s.v2h.kind)}だけ選ぶと単体工事で計算）${staff?`\n仕入（営業モードのみ表示）：${esc(o.parts)}／工事費 同時 ${yen(V2H_WORK.with)}円・単体 ${yen(V2H_WORK.solo)}円`:""}</div>`).join("")}` : `<p class="empty">このセットはV2H非対応です</p>`;
   const sumHtml = r.total!=null ? `<span class="sum">${yen(r.total)}<small>円（税別）</small></span>` : `<span class="sum dim">—</span>`;
   return `<section class="set" aria-label="${esc(s.short)}">
-    <div class="set-h"><span class="name">${esc(s.set)}</span><span class="mod">${esc(s.mk.module)}</span>${s.requireBoth?'<span class="chip req">パネル＋蓄電池セット</span>':''}</div>
+    <div class="set-h"><span class="name">${esc(s.set)}</span><span class="mod">${esc(s.mk.module)}</span>${s.requireBoth?'<span class="chip req">パネル＋蓄電池セット</span>':''}${s.warranty?'<span class="chip req">保証無料付帯</span>':''}</div>
     <div class="set-b">
-      <div class="col"><h3>太陽光パネル容量</h3><div class="opts">${pOpts}</div><div class="note">${esc(s.panelNote)}</div></div>
+      <div class="col"><h3>太陽光パネル容量</h3><div class="opts">${pOpts}</div><div class="note">${esc(s.panelNote)}</div>${s.warranty?`<div class="note">${esc(WARRANTY_TXT)}${staff?`\n仕入（営業モードのみ表示）：総合補償保険料（非課税）を太陽光の金額に含む${cur.p!=null?`（${kwTxt(s.panels[cur.p].kw)}kW${s.warranty==="pv"?"・太陽光のみ":"・蓄電池"+s.bats[cur.b!=null?cur.b:0].label+(cur.b==null?"で仮計算":"")}：${yen(warrantyFee(s,s.panels[cur.p],cur.b))}円）`:""}`:""}</div>`:''}</div>
       <div class="col"><h3>蓄電池容量</h3><div class="opts">${bOpts}</div>${s.batNote?`<div class="note">${esc(s.batNote)}</div>`:''}</div>
       <div class="col v2h"><h3>${s.v2h ? s.v2h.kind+"（電気自動車連携）" : "V2H"}</h3>${vOpts}</div>
     </div>
@@ -342,9 +360,9 @@ function compareView(){
   const c = st.cust;
   const meta = [c.name && "お客様："+c.name+" 様", c.site && "現場："+c.site, c.staff && "担当："+c.staff, "架台："+MOUNTS.find(m=>m.id===st.mount).name].filter(Boolean).map(esc).join("　");
   const tr = rows.map(r=>{ const best = min!=null && r.total===min;
-    return `<tr class="${best?'best':''}"><td><span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span></td><td>${esc(r.s.short)}</td><td class="num">${r.kw} <span class="dim">${r.n}</span></td><td class="num">${esc(r.bat)}</td><td class="num${r.v2h==="非対応"?" dim":""}">${esc(r.v2h)}</td><td class="num price">${r.total!=null?yen(r.total):`<span class="dim" style="font-size:.78rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}${best?'<span class="badge">最安</span>':''}</td></tr>`;}).join("");
+    return `<tr class="${best?'best':''}"><td><span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span></td><td>${esc(r.s.short)}${r.s.warranty?`<br><span class="dim" style="font-size:.78rem">${esc(WARRANTY_TXT)}</span>`:''}</td><td class="num">${r.kw} <span class="dim">${r.n}</span></td><td class="num">${esc(r.bat)}</td><td class="num${r.v2h==="非対応"?" dim":""}">${esc(r.v2h)}</td><td class="num price">${r.total!=null?yen(r.total):`<span class="dim" style="font-size:.78rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}${best?'<span class="badge">最安</span>':''}</td></tr>`;}).join("");
   const cards = rows.map(r=>{ const best = min!=null && r.total===min;
-    return `<div class="ccard ${best?'best':''}"><div><span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span>${best?'<span class="badge">最安</span>':''}</div><div>${esc(r.s.short)}</div><div class="row"><span>太陽光 ${r.kw} ${r.n}</span><span>蓄電池 ${esc(r.bat)}</span><span>V2H ${esc(r.v2h)}</span></div><div class="tot">${r.total!=null?yen(r.total)+'<small style="font-size:.8rem;font-weight:500"> 円</small>':`<span class="dim" style="font-size:.85rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}</div></div>`;}).join("");
+    return `<div class="ccard ${best?'best':''}"><div><span class="mk" style="--c:${r.s.mk.color}">${esc(r.s.mk.tab)}</span>${best?'<span class="badge">最安</span>':''}</div><div>${esc(r.s.short)}${r.s.warranty?`<br><span class="dim" style="font-size:.78rem">${esc(WARRANTY_TXT)}</span>`:''}</div><div class="row"><span>太陽光 ${r.kw} ${r.n}</span><span>蓄電池 ${esc(r.bat)}</span><span>V2H ${esc(r.v2h)}</span></div><div class="tot">${r.total!=null?yen(r.total)+'<small style="font-size:.8rem;font-weight:500"> 円</small>':`<span class="dim" style="font-size:.85rem;font-weight:400">${r.reason?esc(r.reason):"未選択"}</span>`}</div></div>`;}).join("");
   return `<div class="cmp-head"><h2>プラン比較</h2><span class="meta">${meta}</span></div>
   <div class="tablebox"><table><thead><tr><th>メーカー</th><th>組み合わせ</th><th style="text-align:right">太陽光</th><th style="text-align:right">蓄電池</th><th style="text-align:right">V2H/V2X</th><th style="text-align:right">参考合計価格（税別）</th></tr></thead><tbody>${tr}</tbody></table></div>
   <div class="cards">${cards}</div>
